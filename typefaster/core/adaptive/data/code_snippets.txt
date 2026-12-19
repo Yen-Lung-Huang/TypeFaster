@@ -1,0 +1,70 @@
+for i in range(10):
+if x > 0:
+return x + 1
+def add(a, b):
+print("hello, world")
+import os, sys
+from pathlib import path
+while not done:
+x = [1, 2, 3]
+d = {"a": 1, "b": 2}
+name = input("name: ")
+total += item.price * count
+if a == b and c != d:
+result = f(x) or default
+with open(path) as f:
+lines = [line.strip() for line in f]
+except keyerror as error:
+assert len(items) > 0, "empty"
+const x = 10;
+let name = 'ada';
+if (x > 0) { return x; }
+for (let i = 0; i < n; i++) {
+function add(a, b) { return a + b; }
+const add = (a, b) => a + b;
+items.map(x => x * 2);
+console.log(`total: ${total}`);
+return a ? b : c;
+x = y || z;
+if (!ok && retry < 3) {
+obj.list[0].name = "new";
+int main(void) {
+printf("%d\n", count);
+char *p = &buf[0];
+size_t n = sizeof(buf) / 4;
+a[i] = b[i] ^ key;
+mask = flags | 0x10;
+x <<= 2;
+p->next = null;
+#include <stdio.h>
+// todo: handle errors
+/* not used yet */
+# note: keep this fast
+git commit -m "fix typo"
+cd ~/code/project
+ls -la | grep test
+echo $home
+cat file.txt > out.txt
+pip install -r requirements.txt
+select * from users where id = 1;
+<a href="/home">home</a>
+<div class="row"></div>
+color: #ff0000;
+margin: 0 auto;
+"key": [1, 2, 3],
+user@example.com
+path = "c:\\users\\me"
+re.match(r"^\d+$", text)
+value = data.get("key", none)
+self.items.append((x, y))
+def __init__(self, name):
+if __name__ == "__main__":
+x, y = y, x
+return [x for x in xs if x % 2 == 0]
+total = sum(a * b for a, b in pairs)
+return None
+class Point:
+const MAX_SIZE = 10;
+ok = True if x else False
+raise ValueError("bad input")
+String name = "Ada";

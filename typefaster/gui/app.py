@@ -1,22 +1,37 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
 import math
 import sys
+import time
+from collections.abc import Callable, Sequence
+from pathlib import Path
 
 try:
-    from PySide6.QtCore import QPointF, Qt, QRectF, QTimer
-    from PySide6.QtGui import QColor, QFont, QKeyEvent, QPainter, QPainterPath, QPalette, QPen
+    from PySide6.QtCore import (
+        QEasingCurve,
+        QElapsedTimer,
+        QPoint,
+        QPropertyAnimation,
+        QRectF,
+        QStandardPaths,
+        Qt,
+        QTimer,
+    )
+    from PySide6.QtGui import (
+        QColor,
+        QFont,
+        QKeyEvent,
+        QPainter,
+        QPalette,
+        QPen,
+    )
     from PySide6.QtWidgets import (
         QApplication,
-        QButtonGroup,
-        QCheckBox,
-        QFrame,
-        QGridLayout,
         QHBoxLayout,
         QLabel,
         QPushButton,
         QSizePolicy,
+        QStackedWidget,
         QVBoxLayout,
         QWidget,
     )
@@ -25,104 +40,152 @@ except ImportError as exc:  # pragma: no cover - exercised only without GUI deps
         "PySide6 is required for the GUI. Install it with: python -m pip install PySide6"
     ) from exc
 
+from typefaster.core.adaptive import Keystroke, RoundSummary
 from typefaster.core.layout import (
-    LABEL_MODES,
-    MODES,
     KeyGuide,
+    build_key_guide,
+    get_extended_key_specs,
     get_key_specs,
+    keys_for_shortcut,
     label_for_key,
 )
-from typefaster.core.session import PracticeResult, PracticeSession
+from typefaster.gui.fonts import load_windows_cjk_font
+from typefaster.gui.hand3d import (
+    GhostStyle,
+    HandPose,
+    HandRig,
+    build_rig,
+    render_ghost,
+    solve_hand,
+)
+from typefaster.gui.hand_motion import (
+    AHEAD_WEIGHTS,
+    HandMotion,
+    steps_for,
+    target_pose,
+)
+from typefaster.gui.menu_panel import Backdrop, MenuPanel
+from typefaster.gui.practice import HAND_MODES, LABEL_CHOICES, PracticeController
+from typefaster.gui.programmer_panel import ProgrammerTrainingPanel
+from typefaster.gui.summary_card import SummaryCard
+from typefaster.gui.text_line import TextLine
 
+HAND_LIFT_MM = 7.0  # how high a fast-moving fingertip rises
+HAND_LIFT_SPEED_MM = 150.0  # fingertip speed (mm/s) at which the lift is full
+HAND_FADE_SECONDS = 0.16
+# Native scan codes of the two Shift keys (Windows set 1, then X11/evdev).
+SHIFT_SCAN_CODES = {
+    42: "left_shift",
+    54: "right_shift",
+    50: "left_shift",
+    62: "right_shift",
+}
+HAND_ROWS = 2.1  # keyboard rows of room kept below the keys for the palms
+ARROW_KEYS = frozenset({"up", "down", "left", "right"})
+LOOK_AHEAD = len(AHEAD_WEIGHTS)  # keys the hands are told about, current included
+TICK_MS = 100
+WRONG_FLASH_MS = 140
+MENU_HOME = (16, 56)
+MENU_SLIDE_MS = 160
 
 THEMES = {
     "light": {
-        "window_bg": "#f7f8fb",
-        "title": "#111827",
-        "text": "#1f2937",
-        "muted": "#64748b",
-        "divider": "#d8dee8",
-        "board": "#e7ebf1",
+        "window_bg": "#f4f6fb",
+        "title": "#0b1020",
+        "text": "#1a2233",
+        "muted": "#7a8599",
+        "board": "#e9edf5",
         "key": "#ffffff",
-        "key_special": "#eef2f7",
-        "key_border": "#c8d0dc",
-        "active": "#0f766e",
-        "active_border": "#0f5f59",
-        "shift": "#f59e0b",
-        "shift_border": "#b45309",
-        "correct": "#15803d",
-        "wrong": "#b91c1c",
-        "button_checked": "#1f2937",
-        "left_hand": "#3b82f6",
-        "left_hand_active": "#2563eb",
-        "right_hand": "#ec4899",
-        "right_hand_active": "#db2777",
-        "hand_outline": "#64748b",
-        "finger_pinky": "#ef476f",
+        "key_special": "#f1f4fa",
+        "key_border": "#dde3ee",
+        "accent": "#2f80ff",
+        "accent_text": "#ffffff",
+        "correct": "#16a34a",
+        "wrong": "#ef4444",
+        "hand_fill": "#111827",
+        "hand_outline": "#475569",
+        "hand_glow": "#38bdf8",
+        "finger_pinky": "#f43f7a",
         "finger_ring": "#f59e0b",
         "finger_middle": "#10b981",
-        "finger_index": "#3b82f6",
+        "finger_index": "#2f80ff",
         "finger_thumb": "#8b5cf6",
     },
     "dark": {
-        "window_bg": "#171717",
-        "title": "#f5f5f4",
-        "text": "#e7e5e4",
-        "muted": "#a8a29e",
-        "divider": "#3f3f46",
-        "board": "#242424",
-        "key": "#2f3136",
-        "key_special": "#26282d",
-        "key_border": "#555b66",
-        "active": "#14b8a6",
-        "active_border": "#5eead4",
-        "shift": "#d97706",
-        "shift_border": "#fbbf24",
-        "correct": "#22c55e",
+        "window_bg": "#0a0c11",
+        "title": "#f4f7ff",
+        "text": "#dfe5f2",
+        "muted": "#6f7a90",
+        "board": "#11141b",
+        "key": "#1a1e27",
+        "key_special": "#151922",
+        "key_border": "#262c38",
+        "accent": "#4db2ff",
+        "accent_text": "#04121a",
+        "correct": "#34e3a1",
         "wrong": "#ef4444",
-        "button_checked": "#0f766e",
-        "left_hand": "#60a5fa",
-        "left_hand_active": "#93c5fd",
-        "right_hand": "#f472b6",
-        "right_hand_active": "#f9a8d4",
-        "hand_outline": "#94a3b8",
-        "finger_pinky": "#fb7185",
-        "finger_ring": "#fbbf24",
-        "finger_middle": "#34d399",
-        "finger_index": "#60a5fa",
-        "finger_thumb": "#a78bfa",
+        "hand_fill": "#020617",
+        "hand_outline": "#f0f9ff",
+        "hand_glow": "#38bdf8",
+        "finger_pinky": "#ff5c93",
+        "finger_ring": "#ffc23d",
+        "finger_middle": "#34e3a1",
+        "finger_index": "#4db2ff",
+        "finger_thumb": "#b49bff",
     },
 }
 
 
-@dataclass(frozen=True)
-class FingerRig:
-    mcp: QPointF
-    pip: QPointF
-    dip: QPointF
-    tip: QPointF
-    base_width: float
-    mid_width: float
-    tip_width: float
-
-
 class KeyboardCanvas(QWidget):
-    def __init__(self, parent: QWidget | None = None) -> None:
+    def __init__(self, parent: QWidget | None = None, extended: bool = False) -> None:
+        """``extended`` adds the function row and arrow keys (shortcut drill)."""
+
         super().__init__(parent)
-        self.key_specs = get_key_specs()
+        self.extended = extended
+        self.key_specs = get_extended_key_specs() if extended else get_key_specs()
+        self._lit: tuple[str, ...] = ()
         self.key_rects: dict[str, QRectF] = {}
         self.guide: KeyGuide | None = None
-        self.label_mode = "default"
+        self.label_mode = "auto"
         self.practice_mode = "english"
         self.show_hands = True
+        self.guidance = True
         self.theme = "light"
         self.flash_key_id: str | None = None
         self.flash_correct: bool | None = None
+        self._upcoming: list[KeyGuide] = []
+        self._hand_rigs: dict[str, HandRig] = {}
+        self._hand_rig_key: tuple[int, int, bool] | None = None
+        self._motions = {"left": HandMotion(), "right": HandMotion()}
+        self._ghosts: dict[str, tuple | None] = {}
+        self._stale: set[str] = set()  # hands whose image lags their pose
+        self._fade = 1.0
+        self._fade_to = 1.0
+        self._hand_clock = QElapsedTimer()
+        self._hand_timer = QTimer(self)
+        self._hand_timer.setInterval(16)
+        self._hand_timer.timeout.connect(self._advance_hands)
         self.setMinimumHeight(360)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
 
     def set_guide(self, guide: KeyGuide) -> None:
-        self.guide = guide
+        self.set_upcoming([guide])
+
+    def set_upcoming(self, guides: Sequence[KeyGuide]) -> None:
+        """The key to press now, followed by the next few after it.
+
+        Only the first is lit; the rest let the hands move ahead of the text.
+        """
+
+        self._upcoming = list(guides)[: len(AHEAD_WEIGHTS)]
+        self.guide = self._upcoming[0] if self._upcoming else None
+        self._retarget_hands(animate=True)
+        self.update()
+
+    def set_lit_keys(self, key_ids: Sequence[str]) -> None:
+        """Light these keys (a shortcut chord), each in its finger's colour."""
+
+        self._lit = tuple(key_ids)
         self.update()
 
     def set_label_mode(self, label_mode: str) -> None:
@@ -134,16 +197,42 @@ class KeyboardCanvas(QWidget):
         self.update()
 
     def set_show_hands(self, show_hands: bool) -> None:
+        if show_hands == self.show_hands:
+            return
         self.show_hands = show_hands
+        self._retarget_hands(animate=False)
+        self.update()
+
+    def set_guidance(self, visible: bool) -> None:
+        """Show or hide the hands and the lit target (mistakes still flash)."""
+
+        self.guidance = visible
+        self._fade_to = 1.0 if visible else 0.0
+        if self.isVisible() and self.show_hands:
+            self._start_hand_timer()
+        else:
+            self._fade = self._fade_to
         self.update()
 
     def set_theme(self, theme: str) -> None:
         self.theme = theme
+        self._ghosts.clear()
         self.update()
 
-    def flash_result(self, result: PracticeResult) -> None:
-        self.flash_key_id = result.typed_key_id or result.target_guide.base_key_id
-        self.flash_correct = result.correct
+    def finish_hand_animation(self) -> None:
+        """Jump the hands to their target pose (used by tests and screenshots)."""
+
+        self._hand_timer.stop()
+        for motion in self._motions.values():
+            motion.finish()
+        self._fade = self._fade_to
+        self._ghosts.clear()
+        self._stale.clear()
+        self.update()
+
+    def flash_key(self, key_id: str | None, correct: bool) -> None:
+        self.flash_key_id = key_id
+        self.flash_correct = correct if key_id else None
         self.update()
 
     def clear_flash(self) -> None:
@@ -151,7 +240,7 @@ class KeyboardCanvas(QWidget):
         self.flash_correct = None
         self.update()
 
-    def paintEvent(self, event) -> None:  # noqa: N802 - Qt override
+    def paintEvent(self, event) -> None:
         del event
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
@@ -160,18 +249,30 @@ class KeyboardCanvas(QWidget):
         self._layout_keys()
         self._draw_keyboard_base(painter)
         self._draw_key_faces(painter)
-        if self.show_hands:
+        if self.show_hands and self._fade > 0.01:
+            painter.setOpacity(self._fade)
             self._draw_hands(painter)
+            painter.setOpacity(1.0)
         self._draw_key_labels(painter)
 
     def _layout_keys(self) -> None:
         row_count = max(spec.row for spec in self.key_specs) + 1
+        hand_rows = HAND_ROWS if self.show_hands else 0.0
+        # Rows of the main block are centred on each other; the arrow cluster
+        # hangs to the right of it and does not take part in the centring.
         row_widths = {
-            row: max(spec.x + spec.width for spec in self.key_specs if spec.row == row)
+            row: max(
+                spec.x + spec.width
+                for spec in self.key_specs
+                if spec.row == row and spec.id not in ARROW_KEYS
+            )
             for row in range(row_count)
         }
-        max_units = max(row_widths.values())
-        row_offsets = {row: (max_units - width) / 2.0 for row, width in row_widths.items()}
+        block_units = max(row_widths.values())
+        max_units = max(spec.x + spec.width for spec in self.key_specs)
+        row_offsets = {
+            row: (block_units - width) / 2.0 for row, width in row_widths.items()
+        }
         gap_units = 0.14
 
         margin_x = 28.0
@@ -179,18 +280,21 @@ class KeyboardCanvas(QWidget):
         available_w = max(1.0, self.width() - margin_x * 2)
         available_h = max(1.0, self.height() - margin_y * 2)
         unit_from_w = available_w / max_units
-        unit_from_h = available_h / (row_count + gap_units * (row_count - 1))
+        unit_from_h = available_h / (
+            row_count + gap_units * (row_count - 1) + hand_rows
+        )
         unit = min(unit_from_w, unit_from_h)
         key_h = unit * 0.86
         gap = unit * gap_units
         total_w = max_units * unit
         total_h = row_count * key_h + (row_count - 1) * gap
         start_x = (self.width() - total_w) / 2.0
-        start_y = (self.height() - total_h) / 2.0
+        start_y = (self.height() - total_h - hand_rows * unit) / 2.0
 
         self.key_rects.clear()
         for spec in self.key_specs:
-            x = start_x + (row_offsets[spec.row] + spec.x) * unit
+            offset = 0.0 if spec.id in ARROW_KEYS else row_offsets[spec.row]
+            x = start_x + (offset + spec.x) * unit
             y = start_y + spec.row * (key_h + gap)
             width = spec.width * unit - gap * 0.45
             self.key_rects[spec.id] = QRectF(x, y, width, key_h)
@@ -199,71 +303,98 @@ class KeyboardCanvas(QWidget):
         painter.save()
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(self._color("board"))
-        board = self._keyboard_bounds().adjusted(-16, -16, 16, 16)
-        painter.drawRoundedRect(board, 18, 18)
+        board = self._keyboard_bounds().adjusted(-18, -18, 18, 18)
+        painter.drawRoundedRect(board, 24, 24)
         painter.restore()
 
-    def _draw_key_faces(self, painter: QPainter) -> None:
-        active_ids = set()
-        if self.guide:
-            active_ids.add(self.guide.base_key_id)
-            if self.guide.shift_key_id:
-                active_ids.add(self.guide.shift_key_id)
+    def _key_highlight(self, spec) -> QColor | None:
+        """The vivid colour a key is lit with right now, if any."""
 
+        if spec.id == self.flash_key_id and self.flash_correct is not None:
+            return self._color("correct" if self.flash_correct else "wrong")
+        if spec.id in self._lit:
+            return self._color(f"finger_{spec.finger}" if spec.finger else "accent")
+        if not self.guidance:
+            return None
+        if self.guide and spec.id == self.guide.shift_key_id:
+            return self._color(f"finger_{self.guide.shift_finger}")
+        if self.guide and spec.id == self.guide.base_key_id:
+            return self._target_finger_color()
+        return None
+
+    def _draw_key_faces(self, painter: QPainter) -> None:
+        lit = []
+        painter.save()
         for spec in self.key_specs:
             rect = self.key_rects[spec.id]
-            fill = self._color("key")
-            border = self._color("key_border")
+            radius = rect.height() * 0.2
+            highlight = self._key_highlight(spec)
+            if highlight is not None:
+                lit.append((rect, radius, highlight))
+                continue
+            # The border carries the colour of the finger that owns the key.
+            border = (
+                self._color(f"finger_{spec.finger}", 210)
+                if spec.finger
+                else self._color("key_border")
+            )
+            painter.setPen(QPen(border, 1.5))
+            painter.setBrush(self._color("key_special" if spec.special else "key"))
+            painter.drawRoundedRect(rect, radius, radius)
 
-            if spec.id == self.flash_key_id and self.flash_correct is not None:
-                fill = self._color("correct") if self.flash_correct else self._color("wrong")
-                border = fill.darker(120)
-            elif spec.id in active_ids:
-                if self.guide and spec.id == self.guide.shift_key_id:
-                    fill = self._color("shift")
-                    border = self._color("shift_border")
-                else:
-                    fill = self._target_finger_color(alpha=220)
-                    border = self._target_finger_color(alpha=255)
-            elif spec.special:
-                fill = self._color("key_special")
-
-            painter.save()
-            painter.setPen(QPen(border, 1.2))
-            painter.setBrush(fill)
-            painter.drawRoundedRect(rect, 7, 7)
-
-            painter.restore()
+        # Lit keys: one flat, saturated colour.
+        painter.setPen(Qt.PenStyle.NoPen)
+        for rect, radius, color in lit:
+            painter.setBrush(color)
+            painter.drawRoundedRect(rect, radius, radius)
+        painter.restore()
 
     def _draw_key_labels(self, painter: QPainter) -> None:
-        active_ids = set()
-        if self.guide:
-            active_ids.add(self.guide.base_key_id)
-            if self.guide.shift_key_id:
-                active_ids.add(self.guide.shift_key_id)
-
         for spec in self.key_specs:
             rect = self.key_rects[spec.id]
+            highlight = self._key_highlight(spec)
             text = self._color("text")
-            if spec.id == self.flash_key_id and self.flash_correct is not None:
-                text = QColor("#ffffff")
-            elif spec.id in active_ids:
-                text = QColor("#ffffff")
+            if highlight is not None:
+                luma = (
+                    0.299 * highlight.red()
+                    + 0.587 * highlight.green()
+                    + 0.114 * highlight.blue()
+                )
+                bright = luma > 150
+                text = QColor("#05070a" if bright else "#ffffff")
 
             painter.save()
             font = QFont("Segoe UI", max(8, int(rect.height() * 0.28)))
             if spec.width > 1.8:
                 font.setPointSize(max(8, int(rect.height() * 0.24)))
-            font.setBold(spec.id in active_ids)
+            font.setBold(highlight is not None)
             painter.setFont(font)
             painter.setPen(text)
-            painter.drawText(rect, Qt.AlignmentFlag.AlignCenter, label_for_key(spec, self._effective_label_mode()))
+            mode = self._effective_label_mode()
+            painter.drawText(
+                rect,
+                Qt.AlignmentFlag.AlignCenter,
+                label_for_key(spec, mode),
+            )
+            if mode == "both" and spec.zhuyin:
+                small = QFont(font)
+                small.setBold(False)
+                small.setPointSizeF(max(6.0, font.pointSize() * 0.55))
+                painter.setFont(small)
+                if highlight is None:
+                    painter.setPen(self._color("muted"))
+                inset = rect.height() * 0.09
+                painter.drawText(
+                    rect.adjusted(inset, inset, -inset, -inset),
+                    Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignBottom,
+                    spec.zhuyin,
+                )
             if spec.id in {"f", "j"}:
                 ridge = QColor(text)
                 ridge.setAlpha(180)
                 ridge_rect = QRectF(
                     rect.center().x() - rect.width() * 0.14,
-                    rect.bottom() - rect.height() * 0.19,
+                    rect.bottom() - rect.height() * 0.24,
                     rect.width() * 0.28,
                     max(2.0, rect.height() * 0.035),
                 )
@@ -273,273 +404,107 @@ class KeyboardCanvas(QWidget):
             painter.restore()
 
     def _effective_label_mode(self) -> str:
-        if self.label_mode != "default":
+        if self.label_mode in ("english", "zhuyin", "both"):
             return self.label_mode
         if self.practice_mode == "zhuyin":
             return "zhuyin"
         return "english"
 
+    def _hand_targets(self) -> dict[str, dict[str, str]]:
+        """What each hand presses for the current key."""
+
+        steps = steps_for(self._upcoming[:1])
+        return {hand: (steps[hand][0] if steps[hand] else {}) for hand in steps}
+
+    @property
+    def _hand_now(self) -> dict[str, HandPose]:
+        return {
+            hand: motion.pose(0.0)
+            for hand, motion in self._motions.items()
+            if motion.ready
+        }
+
+    def _retarget_hands(self, animate: bool) -> None:
+        self._layout_keys()
+        rig_key = (self.width(), self.height(), self.show_hands)
+        if rig_key != self._hand_rig_key:
+            self._hand_rigs = {
+                hand: build_rig(hand, self.key_rects) for hand in ("left", "right")
+            }
+            self._hand_rig_key = rig_key
+            animate = False
+        steps = steps_for(self._upcoming)
+        animate = animate and self.show_hands and self.isVisible()
+        for hand, rig in self._hand_rigs.items():
+            pose = target_pose(rig, self.key_rects, steps[hand])
+            motion = self._motions[hand]
+            if animate and motion.ready:
+                motion.retarget(pose)
+            else:
+                motion.snap(pose)
+                self._ghosts[hand] = None
+        if any(not motion.settled for motion in self._motions.values()):
+            self._start_hand_timer()
+
+    def _start_hand_timer(self) -> None:
+        if not self._hand_timer.isActive():
+            self._hand_clock.start()
+            self._hand_timer.start()
+
+    def _advance_hands(self, dt: float | None = None) -> None:
+        """One animation frame; ``dt`` (seconds) is measured unless given."""
+
+        if dt is None:
+            dt = min(0.05, self._hand_clock.restart() / 1000.0)
+        busy = False
+        for hand, motion in self._motions.items():
+            if motion.settled:
+                continue
+            busy = motion.step(dt) or busy
+            self._stale.add(hand)  # also redraws the settled frame sharply
+        if self._fade != self._fade_to:
+            step = dt / HAND_FADE_SECONDS
+            if self._fade < self._fade_to:
+                self._fade = min(self._fade_to, self._fade + step)
+            else:
+                self._fade = max(self._fade_to, self._fade - step)
+            busy = busy or self._fade != self._fade_to
+        if not busy:
+            self._hand_timer.stop()
+        self.update()
+
     def _draw_hands(self, painter: QPainter) -> None:
         if not self.key_rects:
             return
-
-        active_fingers = set()
-        if self.guide:
-            active_fingers.add(self.guide.finger_id)
-            if self.guide.shift_finger_id:
-                active_fingers.add(self.guide.shift_finger_id)
-
-        self._draw_hand_guide(painter, "left", active_fingers)
-        self._draw_hand_guide(painter, "right", active_fingers)
-
-    def _draw_hand_guide(self, painter: QPainter, hand: str, active_fingers: set[str]) -> None:
-        home = {
-            "left": {
-                "pinky": "a",
-                "ring": "s",
-                "middle": "d",
-                "index": "f",
-                "thumb": "space",
-            },
-            "right": {
-                "index": "j",
-                "middle": "k",
-                "ring": "l",
-                "pinky": "semicolon",
-                "thumb": "space",
-            },
-        }[hand]
-
-        key_h = self.key_rects["a"].height()
-        palm_fill = self._color("hand_outline", 7)
-        outline_color = self._color("hand_outline", 120)
-        joint_color = self._color("hand_outline", 88)
-
-        if hand == "left":
-            palm_left = self.key_rects["z"].left() - key_h * 0.35
-            palm_right = self.key_rects["v"].right() + key_h * 0.35
-        else:
-            palm_left = self.key_rects["n"].left() - key_h * 0.35
-            palm_right = self.key_rects["slash"].right() + key_h * 0.35
-        palm_top = self.key_rects["space"].top() - key_h * 0.22
-        palm_rect = QRectF(palm_left, palm_top, palm_right - palm_left, key_h * 1.55)
-
-        painter.save()
-        self._draw_palm_shape(painter, hand, palm_rect, palm_fill, outline_color, key_h)
-
-        for finger, home_key_id in home.items():
-            finger_id = f"{hand}_{finger}"
-            target_key = self._finger_target_key(hand, finger, home_key_id)
-            is_active = finger_id in active_fingers
-            home_tip = self._finger_anchor(hand, finger, home_key_id)
-            tip = self._finger_anchor(hand, finger, target_key)
-            rig = self._build_finger_rig(hand, finger, palm_rect, tip, key_h)
-            finger_color = self._color(f"finger_{finger}", 172 if is_active else 112)
-            finger_fill = self._color(f"finger_{finger}", 28 if is_active else 9)
-            self._draw_finger_rig(painter, rig, finger_fill, finger_color, key_h)
-
-            if not is_active:
-                self._draw_joint_marker(painter, home_tip, joint_color, key_h * 0.055)
-                continue
-
-            if target_key != home_key_id:
-                painter.setPen(
-                    QPen(
-                        finger_color,
-                        max(2.0, key_h * 0.045),
-                        Qt.PenStyle.SolidLine,
-                        Qt.PenCapStyle.RoundCap,
-                    )
+        if (self.width(), self.height(), self.show_hands) != self._hand_rig_key:
+            self._retarget_hands(animate=False)
+        style = None
+        size = (float(self.width()), float(self.height()))
+        painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
+        for hand, rig in self._hand_rigs.items():
+            motion = self._motions[hand]
+            if self._ghosts.get(hand) is None or hand in self._stale:
+                self._stale.discard(hand)
+                style = style or GhostStyle(
+                    fill=self._color("hand_fill"),
+                    outline=self._color("hand_outline", 240),
+                    glow=self._color("hand_glow"),
+                    fill_alpha=0.16 if self.theme == "light" else 0.38,
+                    glow_alpha=0.0,
                 )
-                painter.drawLine(home_tip, tip)
-
-            self._draw_contact_halo(painter, tip, finger_color, key_h)
-        painter.restore()
-
-    @staticmethod
-    def _finger_base_point(hand: str, finger: str, palm_rect: QRectF) -> QPointF:
-        offset = {
-            "pinky": 0.18,
-            "ring": 0.34,
-            "middle": 0.5,
-            "index": 0.68,
-            "thumb": 0.28 if hand == "left" else 0.72,
-        }[finger]
-        if hand == "right" and finger != "thumb":
-            offset = 1.0 - offset
-        y_factor = 0.18 if finger != "thumb" else 0.6
-        return QPointF(palm_rect.left() + palm_rect.width() * offset, palm_rect.top() + palm_rect.height() * y_factor)
-
-    @staticmethod
-    def _finger_width(finger: str, key_h: float) -> float:
-        return {
-            "pinky": key_h * 0.18,
-            "ring": key_h * 0.19,
-            "middle": key_h * 0.2,
-            "index": key_h * 0.21,
-            "thumb": key_h * 0.28,
-        }[finger]
-
-    def _build_finger_rig(
-        self,
-        hand: str,
-        finger: str,
-        palm_rect: QRectF,
-        tip: QPointF,
-        key_h: float,
-    ) -> FingerRig:
-        mcp = self._finger_base_point(hand, finger, palm_rect)
-        dx = tip.x() - mcp.x()
-        dy = tip.y() - mcp.y()
-        length = max(1.0, math.hypot(dx, dy))
-        ux = dx / length
-        uy = dy / length
-        normal = QPointF(-uy, ux)
-        curl = key_h * (0.18 if finger != "thumb" else 0.04)
-        side = 1 if hand == "left" else -1
-        if finger == "thumb":
-            side *= -1
-        pip = QPointF(mcp.x() + dx * 0.42 + normal.x() * curl * side, mcp.y() + dy * 0.34 + normal.y() * curl * side)
-        dip = QPointF(mcp.x() + dx * 0.72 + normal.x() * curl * 0.55 * side, mcp.y() + dy * 0.66 + normal.y() * curl * 0.55 * side)
-        base_width = self._finger_width(finger, key_h)
-        return FingerRig(
-            mcp=mcp,
-            pip=pip,
-            dip=dip,
-            tip=tip,
-            base_width=base_width,
-            mid_width=base_width * 0.78,
-            tip_width=base_width * (0.56 if finger != "thumb" else 0.68),
-        )
-
-    def _finger_anchor(self, hand: str, finger: str, key_id: str):
-        rect = self.key_rects[key_id]
-        pos = rect.center()
-        if finger == "thumb":
-            pos.setY(rect.center().y() + rect.height() * 0.24)
-            if key_id == "space":
-                if hand == "left":
-                    pos.setX(rect.center().x() - rect.width() * 0.23)
-                else:
-                    pos.setX(rect.center().x() + rect.width() * 0.23)
-        else:
-            pos.setY(rect.center().y() + rect.height() * 0.12)
-        return pos
-
-    def _draw_palm_shape(
-        self,
-        painter: QPainter,
-        hand: str,
-        rect: QRectF,
-        fill: QColor,
-        outline: QColor,
-        key_h: float,
-    ) -> None:
-        left = rect.left()
-        right = rect.right()
-        top = rect.top()
-        bottom = rect.bottom()
-        width = rect.width()
-        height = rect.height()
-        mirror = -1 if hand == "right" else 1
-        cx = rect.center().x()
-
-        def px(normalized_x: float) -> float:
-            return cx + mirror * (normalized_x - 0.5) * width
-
-        path = QPainterPath()
-        path.moveTo(px(0.09), bottom - height * 0.08)
-        path.cubicTo(px(0.04), bottom + height * 0.13, px(0.13), bottom + height * 0.4, px(0.25), bottom + height * 0.56)
-        path.cubicTo(px(0.35), bottom + height * 0.68, px(0.43), bottom + height * 0.48, px(0.48), bottom + height * 0.3)
-        path.cubicTo(px(0.56), bottom + height * 0.02, px(0.72), top + height * 0.72, px(0.88), top + height * 0.46)
-        path.cubicTo(px(0.99), top + height * 0.28, px(0.92), top + height * 0.03, px(0.78), top + height * 0.03)
-        path.cubicTo(px(0.62), top - height * 0.03, px(0.28), top - height * 0.02, px(0.15), top + height * 0.24)
-        path.cubicTo(px(0.05), top + height * 0.42, px(0.02), top + height * 0.72, px(0.09), bottom - height * 0.08)
-        path.closeSubpath()
-
-        painter.save()
-        painter.setPen(QPen(outline, max(1.8, key_h * 0.032)))
-        painter.setBrush(fill)
-        painter.drawPath(path)
-        painter.restore()
-
-    @staticmethod
-    def _draw_finger_rig(
-        painter: QPainter,
-        rig: FingerRig,
-        fill: QColor,
-        outline: QColor,
-        key_h: float,
-    ) -> None:
-        def normal(a: QPointF, b: QPointF) -> QPointF:
-            dx = b.x() - a.x()
-            dy = b.y() - a.y()
-            length = max(1.0, math.hypot(dx, dy))
-            return QPointF(-dy / length, dx / length)
-
-        n0 = normal(rig.mcp, rig.pip)
-        n1 = normal(rig.pip, rig.dip)
-        n2 = normal(rig.dip, rig.tip)
-
-        left_mcp = QPointF(rig.mcp.x() + n0.x() * rig.base_width, rig.mcp.y() + n0.y() * rig.base_width)
-        left_pip = QPointF(rig.pip.x() + n1.x() * rig.mid_width, rig.pip.y() + n1.y() * rig.mid_width)
-        left_dip = QPointF(rig.dip.x() + n2.x() * rig.mid_width * 0.72, rig.dip.y() + n2.y() * rig.mid_width * 0.72)
-        left_tip = QPointF(rig.tip.x() + n2.x() * rig.tip_width, rig.tip.y() + n2.y() * rig.tip_width)
-
-        right_mcp = QPointF(rig.mcp.x() - n0.x() * rig.base_width, rig.mcp.y() - n0.y() * rig.base_width)
-        right_pip = QPointF(rig.pip.x() - n1.x() * rig.mid_width, rig.pip.y() - n1.y() * rig.mid_width)
-        right_dip = QPointF(rig.dip.x() - n2.x() * rig.mid_width * 0.72, rig.dip.y() - n2.y() * rig.mid_width * 0.72)
-        right_tip = QPointF(rig.tip.x() - n2.x() * rig.tip_width, rig.tip.y() - n2.y() * rig.tip_width)
-
-        path = QPainterPath()
-        path.moveTo(left_mcp)
-        path.cubicTo(left_pip, left_dip, left_tip)
-        path.quadTo(rig.tip, right_tip)
-        path.cubicTo(right_dip, right_pip, right_mcp)
-        path.quadTo(rig.mcp, left_mcp)
-        path.closeSubpath()
-
-        painter.save()
-        painter.setPen(QPen(outline, max(1.7, key_h * 0.028)))
-        painter.setBrush(fill)
-        painter.drawPath(path)
-        joint_pen = QColor(outline)
-        joint_pen.setAlpha(max(35, outline.alpha() - 45))
-        painter.setPen(QPen(joint_pen, max(1.0, key_h * 0.015)))
-        painter.setBrush(Qt.BrushStyle.NoBrush)
-        for point, radius in ((rig.pip, rig.mid_width * 0.18), (rig.dip, rig.tip_width * 0.2)):
-            painter.drawEllipse(point, radius, radius)
-        painter.restore()
-
-    @staticmethod
-    def _draw_joint_marker(painter: QPainter, point: QPointF, color: QColor, radius: float) -> None:
-        painter.save()
-        painter.setPen(QPen(color, 1.1))
-        painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.drawEllipse(point, radius, radius)
-        painter.restore()
-
-    @staticmethod
-    def _draw_contact_halo(painter: QPainter, point: QPointF, color: QColor, key_h: float) -> None:
-        painter.save()
-        halo = QColor(color)
-        halo.setAlpha(42)
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(halo)
-        painter.drawEllipse(point, key_h * 0.23, key_h * 0.23)
-        painter.setPen(QPen(color, max(2.0, key_h * 0.035)))
-        painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.drawEllipse(point, key_h * 0.12, key_h * 0.12)
-        painter.restore()
-
-    def _finger_target_key(self, hand: str, finger: str, fallback_key_id: str) -> str:
-        if not self.guide:
-            return fallback_key_id
-        if self.guide.finger_id == f"{hand}_{finger}":
-            return self.guide.base_key_id
-        if self.guide.shift_finger_id == f"{hand}_{finger}" and self.guide.shift_key_id:
-            return self.guide.shift_key_id
-        return fallback_key_id
+                pose = motion.pose(
+                    HAND_LIFT_MM * rig.scale, HAND_LIFT_SPEED_MM * rig.scale
+                )
+                ghost = render_ghost(
+                    solve_hand(rig, pose),
+                    size,
+                    self.devicePixelRatioF(),
+                    style,
+                    quality=1.0 if motion.settled else 0.7,
+                )
+                self._ghosts[hand] = (ghost,) if ghost else ()
+            for image, rect in self._ghosts[hand]:
+                painter.drawImage(rect, image)
 
     def _keyboard_bounds(self) -> QRectF:
         if not self.key_rects:
@@ -558,21 +523,59 @@ class KeyboardCanvas(QWidget):
 
     def _target_finger_color(self, alpha: int | None = None) -> QColor:
         if not self.guide:
-            return self._color("active", alpha)
+            return self._color("accent", alpha)
         return self._color(f"finger_{self.guide.finger}", alpha)
 
 
+class _MenuButton(QPushButton):
+    """The three-line button in the top-left corner (drawn, not a glyph)."""
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.color = QColor("#7a8599")
+        self.hover = QColor("#e9edf5")
+        self.setFixedSize(32, 32)
+        self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setToolTip("選單 (F4)")
+
+    def paintEvent(self, event) -> None:
+        del event
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        painter.setPen(Qt.PenStyle.NoPen)
+        if self.underMouse() or self.isDown():
+            painter.setBrush(self.hover)
+            painter.drawRoundedRect(QRectF(self.rect()), 8, 8)
+        painter.setBrush(self.color)
+        for row in range(3):
+            painter.drawRoundedRect(QRectF(8, 10 + row * 5.5, 16, 2), 1, 1)
+
+
 class TypeFasterWindow(QWidget):
-    def __init__(self) -> None:
+    """The practice window: text line, feedback, keyboard, summary and menu.
+
+    Without ``profile_path`` nothing is read from or written to disk.
+    """
+
+    def __init__(
+        self,
+        profile_path: Path | None = None,
+        clock: Callable[[], float] = time.monotonic,
+    ) -> None:
         super().__init__()
         app = QApplication.instance()
         if app is not None:
             app.setStyle("Fusion")
-        self.session = PracticeSession()
-        self.theme = "light"
-        self.result_timer = QTimer(self)
-        self.result_timer.setSingleShot(True)
-        self.result_timer.timeout.connect(self._clear_result_flash)
+            family = load_windows_cjk_font()
+            if family:
+                font = app.font()
+                font.setFamily(family)
+                app.setFont(font)
+        self.controller = PracticeController(profile_path, clock=clock)
+        self.menu_open = False
+        self._held_shifts: set[str] = set()
+        self._announce_recovery = self.controller.recovered
 
         self.setWindowTitle("TypeFaster")
         self.setObjectName("rootWindow")
@@ -581,177 +584,78 @@ class TypeFasterWindow(QWidget):
         self.setMinimumSize(980, 680)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
 
-        self.target_label = QLabel()
-        self.target_label.setObjectName("targetLabel")
-        self.stats_label = QLabel()
-        self.guide_label = QLabel()
+        self.menu_button = _MenuButton()
+        self.menu_button.clicked.connect(lambda: self._show_menu(not self.menu_open))
+        self.text_line = TextLine()
+        self.hint_label = QLabel()
+        self.hint_label.setObjectName("hintLabel")
+        self.status_label = QLabel()
+        self.status_label.setObjectName("statusLabel")
         self.canvas = KeyboardCanvas()
-
-        self.mode_group = self._build_button_group(MODES, self._set_mode)
-        self.label_group = self._build_button_group(LABEL_MODES, self._set_label_mode)
-        self.dark_checkbox = QCheckBox("Dark")
-        self.dark_checkbox.toggled.connect(self._toggle_theme)
-        self.hands_checkbox = QCheckBox("Hands")
-        self.hands_checkbox.setChecked(True)
-        self.hands_checkbox.toggled.connect(self.canvas.set_show_hands)
-
+        self.programmer_panel = ProgrammerTrainingPanel()
+        self.shortcut_canvas = KeyboardCanvas(extended=True)
+        self.shortcut_canvas.set_show_hands(False)
+        self.shortcut_canvas.set_label_mode("english")
+        # Keys always arrive at the window, which forwards them to the panel.
+        self.programmer_panel.setFocusProxy(self)
+        self.programmer_panel.restart_button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.programmer_panel.restart_button.clicked.connect(self._light_shortcut)
+        self.stack = QStackedWidget()
         self._build_layout()
-        self._apply_styles()
-        self._sync_view()
 
-    def keyPressEvent(self, event: QKeyEvent) -> None:  # noqa: N802 - Qt override
-        if event.key() == Qt.Key.Key_Escape:
-            self.close()
-            return
-        if event.key() == Qt.Key.Key_F1:
-            self.hands_checkbox.setChecked(not self.hands_checkbox.isChecked())
-            return
-        if event.key() == Qt.Key.Key_F2:
-            self._cycle_label_mode()
-            return
-        if event.key() == Qt.Key.Key_F3:
-            self.dark_checkbox.setChecked(not self.dark_checkbox.isChecked())
-            return
+        self.summary_card = SummaryCard(self._practice_page)
+        self.backdrop = Backdrop(self)
+        self.backdrop.clicked.connect(lambda: self._show_menu(False))
+        self.menu = MenuPanel(self)
+        self.menu.changed.connect(self._menu_changed)
+        self._menu_slide = QPropertyAnimation(self.menu, b"pos", self)
+        self._menu_slide.setDuration(MENU_SLIDE_MS)
+        self._menu_slide.setEasingCurve(QEasingCurve.Type.OutCubic)
 
-        text = event.text()
-        if len(text) != 1 or event.modifiers() & Qt.KeyboardModifier.ControlModifier:
-            return
+        self._flash_timer = QTimer(self)
+        self._flash_timer.setSingleShot(True)
+        self._flash_timer.timeout.connect(self.canvas.clear_flash)
+        self._ticker = QTimer(self)
+        self._ticker.setInterval(TICK_MS)
+        self._ticker.timeout.connect(self._tick)
+        self._ticker.start()
 
-        result = self.session.submit(text)
-        if result is None:
-            return
-        self.canvas.flash_result(result)
-        self._sync_view(result)
-        self.result_timer.start(140)
+        self._apply_settings()
+        if self._announce_recovery:
+            self._set_hint("先前的進度檔無法讀取，已另存備份並重新開始", error=False)
 
-    def paintEvent(self, event) -> None:  # noqa: N802 - Qt override
-        painter = QPainter(self)
-        painter.fillRect(self.rect(), QColor(THEMES[self.theme]["window_bg"]))
-        super().paintEvent(event)
+    # -- theme and settings -----------------------------------------------
 
-    def mousePressEvent(self, event) -> None:  # noqa: N802 - Qt override
-        self.setFocus()
-        super().mousePressEvent(event)
+    @property
+    def theme(self) -> str:
+        return "dark" if self.controller.dark else "light"
 
-    def _build_layout(self) -> None:
-        root = QVBoxLayout(self)
-        root.setContentsMargins(24, 22, 24, 24)
-        root.setSpacing(16)
+    def _apply_settings(self) -> None:
+        controller = self.controller
+        self.canvas.set_label_mode(controller.labels)
+        self.canvas.set_practice_mode(controller.content_id)
+        self.canvas.set_show_hands(controller.hands != "off")
+        self.stack.setCurrentIndex(1 if controller.screen == "shortcuts" else 0)
+        self._sync_menu()
+        self._apply_theme()
+        self._refresh()
+        self._light_shortcut()
 
-        header = QHBoxLayout()
-        header.setSpacing(18)
-        title = QLabel("TypeFaster")
-        title.setObjectName("titleLabel")
-        header.addWidget(title)
-        header.addStretch(1)
-        header.addWidget(self._panel("Mode", self.mode_group.buttons()))
-        header.addWidget(self._panel("Labels", self.label_group.buttons()))
-        header.addWidget(self.dark_checkbox)
-        header.addWidget(self.hands_checkbox)
-        root.addLayout(header)
-
-        info = QGridLayout()
-        info.setHorizontalSpacing(18)
-        info.setVerticalSpacing(8)
-        info.addWidget(QLabel("Target"), 0, 0)
-        info.addWidget(QLabel("Stats"), 0, 1)
-        info.addWidget(QLabel("Guide"), 0, 2)
-        info.addWidget(self.target_label, 1, 0)
-        info.addWidget(self.stats_label, 1, 1)
-        info.addWidget(self.guide_label, 1, 2)
-        info.setColumnStretch(0, 1)
-        info.setColumnStretch(1, 1)
-        info.setColumnStretch(2, 2)
-        root.addLayout(info)
-
-        line = QFrame()
-        line.setFrameShape(QFrame.Shape.HLine)
-        line.setObjectName("divider")
-        root.addWidget(line)
-        root.addWidget(self.canvas, 1)
-
-        footer = QLabel("Esc exit  |  F1 hands  |  F2 labels  |  F3 theme")
-        footer.setObjectName("footerLabel")
-        footer.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        root.addWidget(footer)
-
-    def _panel(self, label: str, buttons: list[QPushButton]) -> QWidget:
-        panel = QWidget()
-        layout = QHBoxLayout(panel)
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(6)
-        caption = QLabel(label)
-        caption.setObjectName("panelCaption")
-        layout.addWidget(caption)
-        for button in buttons:
-            layout.addWidget(button)
-        return panel
-
-    def _build_button_group(self, values: tuple[str, ...], callback) -> QButtonGroup:
-        group = QButtonGroup(self)
-        group.setExclusive(True)
-        for index, value in enumerate(values):
-            button = QPushButton(value.capitalize())
-            button.setCheckable(True)
-            button.setProperty("value", value)
-            button.clicked.connect(lambda checked=False, b=button: callback(b.property("value")))
-            group.addButton(button)
-            if index == 0:
-                button.setChecked(True)
-        return group
-
-    def _set_mode(self, mode: str) -> None:
-        self.session.set_mode(mode)
-        self._sync_view()
-        self.setFocus()
-
-    def _set_label_mode(self, label_mode: str) -> None:
-        self.canvas.set_label_mode(label_mode)
-        self.setFocus()
-
-    def _cycle_label_mode(self) -> None:
-        buttons = self.label_group.buttons()
-        current_index = next((i for i, button in enumerate(buttons) if button.isChecked()), 0)
-        next_button = buttons[(current_index + 1) % len(buttons)]
-        next_button.setChecked(True)
-        self._set_label_mode(next_button.property("value"))
-
-    def _toggle_theme(self, enabled: bool) -> None:
-        self.theme = "dark" if enabled else "light"
-        self.canvas.set_theme(self.theme)
-        self._apply_styles()
-        self.setFocus()
-
-    def _clear_result_flash(self) -> None:
-        self.canvas.clear_flash()
-        self.stats_label.setProperty("state", "")
-        self.stats_label.style().unpolish(self.stats_label)
-        self.stats_label.style().polish(self.stats_label)
-
-    def _sync_view(self, result: PracticeResult | None = None) -> None:
-        guide = self.session.current_guide
-        self.canvas.set_practice_mode(self.session.mode)
-        self.canvas.set_guide(guide)
-        target = self.session.current_target
-        if target == " ":
-            target_text = "Space"
-        else:
-            target_text = target
-        self.target_label.setText(target_text)
-        self.stats_label.setText(
-            f"Accuracy {self.session.accuracy:.1f}%   {self.session.correct_count}/{self.session.total_count}"
+    def _sync_menu(self) -> None:
+        controller = self.controller
+        self.menu.set_values(
+            controller.screen, controller.labels, controller.hands, controller.dark
         )
-        self.guide_label.setText(guide.instruction)
 
-        if result is not None:
-            self.stats_label.setProperty("state", "correct" if result.correct else "wrong")
-        else:
-            self.stats_label.setProperty("state", "")
-        self.stats_label.style().unpolish(self.stats_label)
-        self.stats_label.style().polish(self.stats_label)
-
-    def _apply_styles(self) -> None:
+    def _apply_theme(self) -> None:
         theme = THEMES[self.theme]
+        self.canvas.set_theme(self.theme)
+        self.shortcut_canvas.set_theme(self.theme)
+        self.menu.apply_theme(theme)
+        self.summary_card.apply_theme(theme)
+        self.menu_button.color = QColor(theme["muted"])
+        self.menu_button.hover = QColor(theme["board"])
+        self.menu_button.update()
         palette = self.palette()
         palette.setColor(QPalette.ColorRole.Window, QColor(theme["window_bg"]))
         palette.setColor(QPalette.ColorRole.Base, QColor(theme["window_bg"]))
@@ -769,63 +673,339 @@ class TypeFasterWindow(QWidget):
             QWidget {{
                 background: {theme["window_bg"]};
                 color: {theme["text"]};
-                font-family: "Segoe UI", "Microsoft JhengHei UI", sans-serif;
+                font-family: "Microsoft JhengHei UI", "Microsoft JhengHei", "Segoe UI", sans-serif;
                 font-size: 14px;
             }}
             QLabel {{
                 background: transparent;
             }}
-            #titleLabel {{
-                font-size: 24px;
-                font-weight: 700;
-                color: {theme["title"]};
-            }}
-            #targetLabel {{
-                font-size: 44px;
-                font-weight: 800;
-                color: {theme["active"]};
-                padding: 8px 0;
-            }}
-            #footerLabel,
-            #panelCaption {{
+            #hintLabel {{
+                font-size: 14px;
                 color: {theme["muted"]};
             }}
-            #divider {{
-                color: {theme["divider"]};
+            #hintLabel[state="error"] {{
+                color: {theme["wrong"]};
+                font-weight: 600;
+            }}
+            #statusLabel,
+            #footerLabel {{
+                font-size: 12px;
+                color: {theme["muted"]};
             }}
             QPushButton {{
                 background-color: {theme["key"]};
                 color: {theme["text"]};
                 border: 1px solid {theme["key_border"]};
-                border-radius: 7px;
-                padding: 6px 11px;
+                border-radius: 8px;
+                padding: 6px 12px;
             }}
-            QPushButton:checked {{
-                background-color: {theme["button_checked"]};
-                color: #ffffff;
-                border-color: {theme["button_checked"]};
-            }}
-            QPushButton:hover:!checked {{
+            QPushButton:hover {{
                 background-color: {theme["key_special"]};
             }}
-            QCheckBox {{
-                spacing: 8px;
-            }}
-            QLabel[state="correct"] {{
-                color: {theme["correct"]};
-                font-weight: 700;
-            }}
-            QLabel[state="wrong"] {{
-                color: {theme["wrong"]};
-                font-weight: 700;
+            QComboBox {{
+                background-color: {theme["key"]};
+                border: 1px solid {theme["key_border"]};
+                border-radius: 8px;
+                padding: 5px 10px;
             }}
             """
         )
+        self._color_text_line()
+
+    def _color_text_line(self) -> None:
+        theme = THEMES[self.theme]
+        finger = self.controller.session.current_guide.finger
+        self.text_line.set_colors(
+            QColor(theme["text"]),
+            QColor(theme["muted"]),
+            QColor(theme[f"finger_{finger}"]),
+            QColor(theme["wrong"]),
+        )
+
+    # -- layout -----------------------------------------------------------
+
+    def _build_layout(self) -> None:
+        root = QVBoxLayout(self)
+        root.setContentsMargins(0, 0, 0, 0)
+        root.setSpacing(0)
+        top = QHBoxLayout()
+        top.setContentsMargins(16, 14, 16, 0)
+        top.addWidget(self.menu_button)
+        top.addStretch(1)
+        root.addLayout(top)
+
+        self._practice_page = QWidget()
+        practice = QVBoxLayout(self._practice_page)
+        practice.setContentsMargins(28, 0, 28, 14)
+        practice.setSpacing(4)
+        practice.addWidget(self.text_line)
+        for label in (self.hint_label, self.status_label):
+            label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            practice.addWidget(label)
+        self.hint_label.setFixedHeight(24)
+        practice.addWidget(self.canvas, 1)
+        footer = QLabel(
+            "Esc 離開   ·   F1 手   ·   F2 標籤   ·   F3 深色   ·   F4 選單"
+        )
+        footer.setObjectName("footerLabel")
+        footer.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        practice.addWidget(footer)
+        self.stack.addWidget(self._practice_page)
+        shortcut_page = QWidget()
+        shortcuts = QVBoxLayout(shortcut_page)
+        shortcuts.setContentsMargins(0, 0, 0, 14)
+        shortcuts.setSpacing(0)
+        shortcuts.addWidget(self.programmer_panel)
+        shortcuts.addWidget(self.shortcut_canvas, 1)
+        self.stack.addWidget(shortcut_page)
+        root.addWidget(self.stack, 1)
+
+    # -- what is on screen ------------------------------------------------
+
+    def _refresh(self) -> None:
+        """Show the session's current prompt, target and upcoming keys."""
+
+        session = self.controller.session
+        self.text_line.set_prompt(session.prompt, session.position)
+        self._color_text_line()
+        self.canvas.set_upcoming(
+            [build_key_guide(target) for target in session.upcoming(LOOK_AHEAD)]
+        )
+        self.canvas.set_guidance(self.controller.guidance_visible())
+        self._update_status()
+
+    def _light_shortcut(self) -> None:
+        """Light the keys of the chord the shortcut drill is asking for."""
+
+        snapshot = self.programmer_panel.snapshot
+        keys: tuple[str, ...] = ()
+        if snapshot.input_kind == "shortcut" and not snapshot.lesson_completed:
+            try:
+                keys = keys_for_shortcut(snapshot.expected_input or "")
+            except ValueError:
+                keys = ()
+        self.shortcut_canvas.set_lit_keys(keys)
+
+    def _update_status(self) -> None:
+        status = self.controller.status()
+        seconds = math.ceil(status.remaining - 1e-9)
+        unit = "鍵/分" if status.unit == "kpm" else "WPM"
+        self.status_label.setText(
+            f"{seconds // 60:02d}:{seconds % 60:02d}   "
+            f"{status.speed:.0f} {unit}   {status.accuracy * 100:.0f}%"
+        )
+
+    def _set_hint(self, text: str, error: bool = True) -> None:
+        self.hint_label.setText(text)
+        self.hint_label.setProperty("state", "error" if text and error else "")
+        self.hint_label.style().unpolish(self.hint_label)
+        self.hint_label.style().polish(self.hint_label)
+
+    def _tick(self) -> None:
+        if self.controller.screen == "shortcuts":
+            return
+        summary = self.controller.tick()
+        if summary is not None:
+            self._show_summary(summary)
+        self._update_status()
+
+    def _show_summary(self, summary: RoundSummary) -> None:
+        notice = ""
+        if self.controller.save_failed:
+            notice = "進度無法存檔，這次的結果只保留到關閉程式為止"
+        self.canvas.clear_flash()
+        self.summary_card.show_summary(
+            summary,
+            self.controller.history(),
+            self.controller.key_accuracy(),
+            THEMES[self.theme],
+            notice,
+        )
+
+    def _next_round(self) -> None:
+        self.controller.next_round()
+        self.summary_card.hide()
+        self._set_hint("")
+        self._refresh()
+
+    # -- menu -------------------------------------------------------------
+
+    def _show_menu(self, show: bool) -> None:
+        if show == self.menu_open:
+            return
+        self.menu_open = show
+        self._menu_slide.stop()
+        if not show:
+            self.menu.hide()
+            self.backdrop.hide()
+            self.controller.resume()
+            self.setFocus()
+            return
+        self.controller.pause()
+        self._sync_menu()
+        self.backdrop.capture(self, animate=True)
+        home = QPoint(*MENU_HOME)
+        self.menu.move(home - QPoint(14, 0))
+        self.menu.show()
+        self.menu.raise_()
+        self._menu_slide.setStartValue(self.menu.pos())
+        self._menu_slide.setEndValue(home)
+        self._menu_slide.start()
+        self.setFocus()
+
+    def _recapture_backdrop(self) -> None:
+        if not self.menu_open:
+            return
+        self.menu.hide()
+        self.backdrop.capture(self)
+        self.menu.show()
+        self.menu.raise_()
+
+    def _menu_changed(self, kind: str, value: object) -> None:
+        controller = self.controller
+        if kind == "screen":
+            controller.set_screen(str(value))
+            self.summary_card.hide()
+            self._set_hint("")
+            self.stack.setCurrentIndex(1 if controller.screen == "shortcuts" else 0)
+            self.canvas.set_practice_mode(controller.content_id)
+            self._refresh()
+            if self.menu_open:
+                controller.pause()
+        elif kind == "labels":
+            controller.set_labels(str(value))
+            self.canvas.set_label_mode(controller.labels)
+        elif kind == "hands":
+            controller.set_hands(str(value))
+            self.canvas.set_show_hands(controller.hands != "off")
+            self.canvas.set_guidance(controller.guidance_visible())
+        elif kind == "dark":
+            controller.set_dark(bool(value))
+            self._apply_theme()
+        self.canvas.finish_hand_animation()
+        self._sync_menu()
+        self._recapture_backdrop()
+        self.setFocus()
+
+    @staticmethod
+    def _after(choices: tuple[str, ...], current: str) -> str:
+        return choices[(choices.index(current) + 1) % len(choices)]
+
+    # -- events -----------------------------------------------------------
+
+    def keyPressEvent(self, event: QKeyEvent) -> None:
+        if event.isAutoRepeat():
+            return
+        key = event.key()
+        controller = self.controller
+        if key == Qt.Key.Key_Shift:
+            side = SHIFT_SCAN_CODES.get(event.nativeScanCode())
+            if side:
+                self._held_shifts.add(side)
+            if controller.screen == "shortcuts" and not self.menu_open:
+                self.programmer_panel.keyPressEvent(event)
+            return
+        if key == Qt.Key.Key_F4:
+            self._show_menu(not self.menu_open)
+            return
+        if key == Qt.Key.Key_Escape:
+            if self.menu_open:
+                self._show_menu(False)
+            else:
+                self.close()
+            return
+        if key == Qt.Key.Key_F3:
+            self._menu_changed("dark", not controller.dark)
+            return
+        if self.menu_open:
+            return
+        if controller.screen == "shortcuts":
+            self.programmer_panel.keyPressEvent(event)
+            self._light_shortcut()
+            return
+        if key == Qt.Key.Key_F1:
+            self._menu_changed("hands", self._after(HAND_MODES, controller.hands))
+            return
+        if key == Qt.Key.Key_F2:
+            self._menu_changed("labels", self._after(LABEL_CHOICES, controller.labels))
+            return
+        if not self.summary_card.isHidden():
+            if key in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
+                self._next_round()
+            return
+
+        text = event.text()
+        blocked = (
+            Qt.KeyboardModifier.ControlModifier
+            | Qt.KeyboardModifier.AltModifier
+            | Qt.KeyboardModifier.MetaModifier
+        )
+        if len(text) != 1 or not text.isprintable() or event.modifiers() & blocked:
+            return
+        held = next(iter(self._held_shifts)) if len(self._held_shifts) == 1 else None
+        if len(self._held_shifts) == 2:
+            # Both Shifts down includes the wrong one, so it counts as wrong.
+            needed = controller.session.current_guide.shift_key_id
+            held = next((s for s in sorted(self._held_shifts) if s != needed), None)
+        keystroke = controller.press(text, held)
+        if keystroke is not None:
+            self._after_press(keystroke)
+
+    def _after_press(self, keystroke: Keystroke) -> None:
+        self._announce_recovery = False
+        self._refresh()
+        if keystroke.correct:
+            self._set_hint("")
+            self.text_line.clear_error()
+        else:
+            self._set_hint(self.controller.error_hint(keystroke))
+            self.text_line.flash_error()
+            self.canvas.flash_key(keystroke.typed_key_id, correct=False)
+            self._flash_timer.start(WRONG_FLASH_MS)
+        summary = self.controller.session.summary
+        if keystroke.round_done and summary is not None:
+            self._show_summary(summary)
+
+    def keyReleaseEvent(self, event: QKeyEvent) -> None:
+        if event.key() == Qt.Key.Key_Shift and not event.isAutoRepeat():
+            side = SHIFT_SCAN_CODES.get(event.nativeScanCode())
+            if side:
+                self._held_shifts.discard(side)
+            else:
+                self._held_shifts.clear()
+        super().keyReleaseEvent(event)
+
+    def focusOutEvent(self, event) -> None:
+        self._held_shifts.clear()
+        super().focusOutEvent(event)
+
+    def paintEvent(self, event) -> None:
+        painter = QPainter(self)
+        painter.fillRect(self.rect(), QColor(THEMES[self.theme]["window_bg"]))
+        super().paintEvent(event)
+
+    def mousePressEvent(self, event) -> None:
+        self.setFocus()
+        super().mousePressEvent(event)
+
+    def resizeEvent(self, event) -> None:
+        super().resizeEvent(event)
+        if not self.summary_card.isHidden():
+            self.summary_card.setGeometry(self._practice_page.rect())
+        self._recapture_backdrop()
+
+    def closeEvent(self, event) -> None:
+        self.controller.save()
+        super().closeEvent(event)
 
 
 def main() -> int:
     app = QApplication(sys.argv)
-    window = TypeFasterWindow()
+    app.setApplicationName("TypeFaster")
+    data_dir = QStandardPaths.writableLocation(
+        QStandardPaths.StandardLocation.AppDataLocation
+    )
+    window = TypeFasterWindow(Path(data_dir) / "profile.json")
     window.show()
     window.raise_()
     window.activateWindow()

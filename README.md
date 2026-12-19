@@ -1,14 +1,24 @@
 # TypeFaster
 
-TypeFaster is a keyboard typing practice program with English, Zhuyin, and mixed modes.
+TypeFaster is a keyboard typing practice program with adaptive English, Zhuyin,
+and code-symbol practice, plus an editor-shortcut drill.
 
-The new GUI uses a shared typing core so the same key mapping can later drive the
-terminal UI, the PySide6 GUI, or an external hand-control bridge.
+The interface is a PySide6 (Qt) GUI. The typing logic lives in `typefaster/core`
+and has no Qt dependency.
 
-## Run the GUI
+## Create the named Conda environment
 
 ```powershell
-python -m pip install -r requirements.txt
+conda env create -f environment.yml
+conda activate typefaster
+```
+
+The project intentionally uses the named `typefaster` Conda environment rather
+than a project-local `.venv`, so daily use is always:
+
+```powershell
+conda activate typefaster
+cd D:\Code\TypeFaster
 python run_gui.py
 ```
 
@@ -16,6 +26,48 @@ You can also launch it as a module:
 
 ```powershell
 python -m typefaster
+```
+
+## How practice works
+
+Practice runs in 60-second rounds. The clock starts on your first key; a round
+ends at the first word boundary after 60 seconds (or at 75 seconds if you stop
+typing). You must press the right key
+to move on, and only the first press at each position is scored.
+
+Each content starts with a small set of keys and unlocks one more when every
+unlocked key has at least 20 samples at 95% accuracy. Prompts lean toward the
+keys you are slowest or least accurate on, and grow from key drills to words,
+sentences and passages as more keys open up.
+
+- **英文** — home row first, then letters by frequency, punctuation, capitals,
+  digits and a few more symbols.
+- **注音** — typed as Zhuyin symbol sequences (no IME); the first tone is the
+  space bar and is shown as `ˉ` above the character.
+- **程式符號** — letters, digits and `;` from the start; brackets, quotes and
+  operators are unlocked one by one, capitals last.
+- **編輯器快捷鍵** — a fixed drill of search, navigation, comment, undo and
+  line-movement chords. TypeFaster captures the chords for scoring; it does not
+  execute them.
+
+A wrong key turns red on the keyboard while the right key stays lit (unless the
+hand guide is off, which also hides the lit key), the
+current character shakes, and a line says which key you hit and which finger
+the right one belongs to. When a round ends, a card shows speed and accuracy,
+the change from the previous round and your best, a trend line of the last 20
+rounds, a keyboard heat map, your weakest keys and any newly unlocked key.
+Press `Enter` for the next round.
+
+Progress and settings are saved to `profile.json` in the per-user application
+data folder (on Windows, `%APPDATA%\TypeFaster`). A file that cannot be read
+is kept as `profile.json.bak` and practice starts fresh.
+
+Run the offline tests with:
+
+```powershell
+conda activate typefaster
+$env:QT_QPA_PLATFORM = "offscreen"
+python -m pytest -q
 ```
 
 ## Qt Creator
@@ -33,13 +85,35 @@ pages, but the main keyboard canvas is intentionally code-driven.
 
 ## Controls
 
-- `Esc`: exit
-- `F1`: toggle the translucent hand guide
-- `F2`: cycle keyboard labels
-- `F3`: toggle light/dark theme
+- `Esc`: close the menu, or exit
+- `F1`: hand guide on / auto-fade / off (practice screens, menu closed)
+- `F2`: key labels auto / English / Zhuyin / both (same)
+- `F3`: light or dark theme
+- `F4` or the top-left button: open the menu (practice content, key labels,
+  hand guide, dark mode). The clock is paused while it is open.
 
-The guide uses opposite-hand Shift: left-hand keys use right Shift, and right-hand
-keys use left Shift.
+The hand guide is a pair of articulated hands (`typefaster/gui/hand3d.py`):
+a rigged 3D hand model scaled to the on-screen key pitch, with fingertips
+placed on keys by inverse kinematics and the mesh drawn from above as a
+translucent fill with a pale edge line, fading out at the wrist. The key to
+press is lit in the colour of the finger that owns it; the hands themselves are
+not tinted.
+
+The hands move continuously (`typefaster/gui/hand_motion.py`): they are told
+the next few keys, so a finger is already on its way before its key comes up,
+the palm drifts with the text instead of returning to rest, and every fingertip
+follows its target on a critically damped spring. With "auto-fade" the guide
+disappears for keys you have mastered and returns after a mistake. It is a
+typing guide, not camera-based hand tracking.
+
+The hand models (`typefaster/gui/assets/hands/*.glb`) are the `generic-hand`
+assets from the WebXR Input Profiles project, used under the MIT licence
+(`typefaster/gui/assets/hands/LICENSE.md`).
+Space presses both thumbs; shifted characters light the target key and the
+opposite-hand Shift key together.
+
+Shifted characters must be typed with the Shift key on the opposite hand from
+the letter. Holding the same-hand Shift is reported and does not advance.
 
 The `F` and `J` keys include small tactile ridge markers, matching the home-row
 bumps on physical keyboards.

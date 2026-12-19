@@ -1,16 +1,28 @@
 {
     "files": [
         "run_gui.py",
-        "TypingPractice.py",
         "typefaster/__init__.py",
         "typefaster/__main__.py",
         "typefaster/core/__init__.py",
         "typefaster/core/layout.py",
-        "typefaster/core/session.py",
+        "typefaster/core/adaptive/__init__.py",
+        "typefaster/core/adaptive/content.py",
+        "typefaster/core/adaptive/corpus.py",
+        "typefaster/core/adaptive/generator.py",
+        "typefaster/core/adaptive/session.py",
+        "typefaster/core/adaptive/stats.py",
+        "typefaster/core/adaptive/store.py",
+        "typefaster/core/programmer_training.py",
         "typefaster/gui/__init__.py",
         "typefaster/gui/app.py",
-        "typefaster/tui/__init__.py",
-        "typefaster/tui/__main__.py",
-        "typefaster/tui/app.py"
+        "typefaster/gui/fonts.py",
+        "typefaster/gui/hand3d.py",
+        "typefaster/gui/hand_mesh.py",
+        "typefaster/gui/hand_motion.py",
+        "typefaster/gui/menu_panel.py",
+        "typefaster/gui/practice.py",
+        "typefaster/gui/programmer_panel.py",
+        "typefaster/gui/summary_card.py",
+        "typefaster/gui/text_line.py"
     ]
 }

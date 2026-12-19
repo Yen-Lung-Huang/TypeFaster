@@ -1,0 +1,74 @@
+The sun is out today.
+She reads a book in the park.
+We need to leave soon.
+Can you help me find the key?
+He took the train to the north.
+I think that is a good idea.
+Please close the door after you.
+What time does the store open?
+They live in a small house.
+It's easy to make a mistake.
+Take a short rest, then start again.
+The dog ran over the hill.
+Did you see the note I left?
+Type slowly and stay on the home keys.
+A clean desk helps you think.
+We met at the lake last year.
+The first step is often the hardest.
+Don't look down at your hands.
+Where did you put my phone?
+She said the test was not hard.
+I would like a cup of tea, please.
+Keep your eyes on the text.
+The wind is cold in the early hours.
+Have you read the whole file?
+He fixed the lid of the old box.
+Small steps add up over time.
+Let's meet for lunch next week.
+The road turns left at the stone wall.
+Why is the room so quiet?
+Good habits take time to build.
+You can try again in a minute.
+The birds sing before the rain.
+I don't know the answer yet.
+Send me the list when you are done.
+A quick walk clears the mind.
+Is this seat taken?
+The team will ship the fix today.
+Rest your fingers on the home row.
+She wrote the plan on a card.
+That's the best news all week.
+Slow is smooth, and smooth is fast.
+Do they know where we are?
+He always tells the truth.
+The tea is hot, so wait a bit.
+We should talk about the next step.
+Fresh air does a lot of good.
+Could you say that once more?
+I left the keys on the table.
+Each key belongs to one finger.
+The lights went out at nine.
+Read the error, then read the code.
+Who made this lovely cake?
+Stay calm and fix one thing at a time.
+The quick brown fox jumps over the lazy dog.
+Goal:
+Observed:
+Expected:
+Constraints:
+Evidence:
+Please explain the call path before editing.
+Do not change code yet.
+Explain what you found before you fix it.
+Show me the test that fails first.
+Keep the change small and easy to review.
+The meeting starts at 9:30 on May 14.
+We need 12 eggs, 3 cups of milk, and 1 lemon.
+Call me at 555-0182 after 6.
+It took 45 minutes (not 20) to get there.
+She said, "Wait for me at gate 7!"
+Room 208 is on the second floor.
+Version 3.10 fixed the long-standing bug.
+Watch out! The floor is wet.
+Note: save your work every 15 minutes.
+He scored 86 on the first test and 97 on the next.

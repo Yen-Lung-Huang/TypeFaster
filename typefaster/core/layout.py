@@ -4,9 +4,6 @@ from dataclasses import dataclass
 from functools import lru_cache
 from typing import Literal
 
-MODES = ("english", "zhuyin", "mixed")
-LABEL_MODES = ("default", "english", "zhuyin")
-
 Hand = Literal["left", "right", "both"]
 Finger = Literal["pinky", "ring", "middle", "index", "thumb"]
 
@@ -131,7 +128,13 @@ class KeyGuide:
 
     @property
     def instruction(self) -> str:
-        base = f"{HAND_LABELS[self.hand]} {FINGER_LABELS[self.finger]} -> {self.base_key_text}"
+        if self.hand == "both" and self.finger == "thumb":
+            base = f"Both thumbs -> {self.base_key_text}"
+        else:
+            base = (
+                f"{HAND_LABELS[self.hand]} {FINGER_LABELS[self.finger]}"
+                f" -> {self.base_key_text}"
+            )
         if self.shift_key_id and self.shift_hand and self.shift_finger:
             shift = f"{HAND_LABELS[self.shift_hand]} {FINGER_LABELS[self.shift_finger]} -> Shift"
             return f"{shift} + {base}"
@@ -486,3 +489,174 @@ def label_for_key(spec: KeySpec, label_mode: str) -> str:
     if label_mode == "default":
         return spec.text
     return spec.text
+
+
+# --- Extended keyboard (function row + arrow keys) -------------------------
+#
+# Only the "editor shortcuts" content needs these keys; get_key_specs() stays
+# the 5-row main block and is not affected by anything below.
+
+_KEY_GAP = 0.14  # same inter-key gap _append_row uses
+_ARROW_BLOCK_GAP = 0.5  # space between the main block and the arrow cluster
+
+# Finger convention: each function key belongs to the finger that owns the
+# number-row column beneath it, the mapping most touch-typing charts use.
+#   left hand : Esc, F1 pinky - F2 ring - F3 middle - F4, F5 index
+#   right hand: F6, F7 index - F8 middle - F9 ring - F10, F11, F12 pinky
+# Arrows use the right hand resting on the inverted T: index on Left, middle
+# on Down (reaching up for Up), ring on Right.
+_FUNCTION_ROW: tuple[tuple[tuple[str, Hand, Finger], ...], ...] = (
+    (("Esc", "left", "pinky"),),
+    (
+        ("F1", "left", "pinky"),
+        ("F2", "left", "ring"),
+        ("F3", "left", "middle"),
+        ("F4", "left", "index"),
+    ),
+    (
+        ("F5", "left", "index"),
+        ("F6", "right", "index"),
+        ("F7", "right", "index"),
+        ("F8", "right", "middle"),
+    ),
+    (
+        ("F9", "right", "ring"),
+        ("F10", "right", "pinky"),
+        ("F11", "right", "pinky"),
+        ("F12", "right", "pinky"),
+    ),
+)
+
+# (id, label, row offset from the bottom row, column in the cluster, finger)
+_ARROW_KEYS: tuple[tuple[str, str, int, int, Finger], ...] = (
+    ("up", "↑", -1, 1, "middle"),
+    ("left", "←", 0, 0, "index"),
+    ("down", "↓", 0, 1, "middle"),
+    ("right", "→", 0, 2, "ring"),
+)
+
+
+@lru_cache(maxsize=1)
+def get_extended_key_specs() -> tuple[KeySpec, ...]:
+    """Main block shifted one row down, plus a function row and arrow keys."""
+    main = get_key_specs()
+    main_width = max(spec.x + spec.width for spec in main)
+
+    key_count = sum(len(group) for group in _FUNCTION_ROW)
+    inner_gaps = key_count - len(_FUNCTION_ROW)
+    group_gap = (main_width - key_count - inner_gaps * _KEY_GAP) / (len(_FUNCTION_ROW) - 1)
+
+    extended: list[KeySpec] = []
+    x = 0.0
+    for group in _FUNCTION_ROW:
+        for text, hand, finger in group:
+            extended.append(
+                KeySpec(
+                    id=text.lower(),
+                    text=text,
+                    value=None,
+                    row=0,
+                    x=round(x, 4),
+                    width=1.0,
+                    hand=hand,
+                    finger=finger,
+                    special=True,
+                )
+            )
+            x += 1.0 + _KEY_GAP
+        x += group_gap - _KEY_GAP
+
+    extended.extend(
+        KeySpec(
+            id=spec.id,
+            text=spec.text,
+            value=spec.value,
+            row=spec.row + 1,
+            x=spec.x,
+            width=spec.width,
+            hand=spec.hand,
+            finger=spec.finger,
+            zhuyin=spec.zhuyin,
+            special=spec.special,
+        )
+        for spec in main
+    )
+
+    bottom_row = max(spec.row for spec in main) + 1
+    arrow_x = main_width + _ARROW_BLOCK_GAP
+    for spec_id, text, row_offset, column, finger in _ARROW_KEYS:
+        extended.append(
+            KeySpec(
+                id=spec_id,
+                text=text,
+                value=None,
+                row=bottom_row + row_offset,
+                x=round(arrow_x + column * (1.0 + _KEY_GAP), 4),
+                width=1.0,
+                hand="right",
+                finger=finger,
+                special=True,
+            )
+        )
+    return tuple(extended)
+
+
+_SHORTCUT_MODIFIERS = {
+    "ctrl": "left_ctrl",
+    "control": "left_ctrl",
+    "alt": "left_alt",
+    "shift": "left_shift",
+}
+
+_SHORTCUT_KEY_ALIASES = {
+    "escape": "esc",
+    "spacebar": "space",
+    "return": "enter",
+    "capslock": "caps",
+}
+
+
+def _shortcut_key_id(name: str, known_ids: set[str]) -> str:
+    lowered = name.lower()
+    candidate = _SHORTCUT_KEY_ALIASES.get(lowered, lowered)
+    if candidate in known_ids:
+        return candidate
+    if len(name) == 1:
+        from_text = key_id_for_text(name)
+        if from_text in known_ids:
+            return from_text
+    raise ValueError(f"unknown key in shortcut: {name!r}")
+
+
+def keys_for_shortcut(shortcut: str) -> tuple[str, ...]:
+    """Key ids to light for a shortcut such as "Ctrl+Shift+F", in press order.
+
+    Ctrl and Alt use the left-hand keys. Shift uses the Shift on the opposite
+    hand from the final key (left Shift when that key has no single hand).
+    """
+    names = [part.strip() for part in shortcut.split("+")]
+    if not all(names):
+        raise ValueError(f"malformed shortcut: {shortcut!r}")
+
+    specs = {spec.id: spec for spec in get_extended_key_specs()}
+    *modifier_names, final_name = names
+    if final_name.lower() in _SHORTCUT_MODIFIERS:
+        modifier_names, final_id, final_hand = names, None, None
+    else:
+        final_id = _shortcut_key_id(final_name, set(specs))
+        final_hand = specs[final_id].hand
+
+    key_ids: list[str] = []
+    for name in modifier_names:
+        lowered = name.lower()
+        if lowered not in _SHORTCUT_MODIFIERS:
+            raise ValueError(f"unknown modifier in shortcut: {name!r}")
+        if lowered == "shift":
+            key_id = "right_shift" if final_hand == "left" else "left_shift"
+        else:
+            key_id = _SHORTCUT_MODIFIERS[lowered]
+        if key_id not in key_ids:
+            key_ids.append(key_id)
+    if final_id is not None:
+        key_ids.append(final_id)
+    return tuple(key_ids)
