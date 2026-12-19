@@ -371,21 +371,28 @@ class KeyboardCanvas(QWidget):
             painter.setFont(font)
             painter.setPen(text)
             mode = self._effective_label_mode()
+            # With two labels every character key is laid out like a real
+            # keycap: English in the top-left corner, zhuyin bottom-right.
+            paired = mode == "both" and not spec.special and spec.width <= 1.8
+            inset_x = rect.width() * 0.17
+            inset_y = rect.height() * 0.1
+            corner = rect.adjusted(inset_x, inset_y, -inset_x, -inset_y)
             painter.drawText(
-                rect,
-                Qt.AlignmentFlag.AlignCenter,
+                corner if paired else rect,
+                Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop
+                if paired
+                else Qt.AlignmentFlag.AlignCenter,
                 label_for_key(spec, mode),
             )
-            if mode == "both" and spec.zhuyin:
+            if paired and spec.zhuyin:
                 small = QFont(font)
                 small.setBold(False)
-                small.setPointSizeF(max(6.0, font.pointSize() * 0.55))
+                small.setPointSizeF(max(7.0, font.pointSize() * 0.8))
                 painter.setFont(small)
                 if highlight is None:
                     painter.setPen(self._color("muted"))
-                inset = rect.height() * 0.09
                 painter.drawText(
-                    rect.adjusted(inset, inset, -inset, -inset),
+                    corner,
                     Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignBottom,
                     spec.zhuyin,
                 )
