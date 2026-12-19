@@ -116,6 +116,27 @@ def test_ghost_covers_fingertips_and_tints_the_active_finger() -> None:
     assert image.pixelColor(2, 2).alpha() == 0
 
 
+def test_overlapping_fingers_keep_an_outline_at_equal_height() -> None:
+    from typefaster.gui.hand_mesh import load_hand_mesh
+
+    rects = _canvas().key_rects
+    rig = build_rig("left", rects)
+    skeleton = solve_hand(rig, pose_for_keys(rig, rects, {"ring": "2"}))
+    # Force overlap independently of the pose solver's finger spacing.
+    pinky = load_hand_mesh("left").finger_share[:, FINGERS.index("pinky")]
+    skeleton.vertices[:, 0] += pinky * 5 * rig.scale
+    skeleton.vertices[:, 2] = 10
+    style = GhostStyle(QColor("black"), QColor("white"), QColor("black"), glow_alpha=0)
+    image, box = render_ghost(skeleton, (1180, 520), 1, style)
+    key = rects["a"]
+    for dy in (-10, 0, 10):
+        y = int(key.center().y() + dy - box.y())
+        start = int(key.left() - box.x())
+        row = [image.pixelColor(x, y) for x in range(start, start + 45)]
+        assert all(color.alpha() > 0 for color in row)
+        assert max(color.red() for color in row) > 150
+
+
 def test_rejects_unknown_inputs() -> None:
     rects = _canvas().key_rects
     rig = build_rig("left", rects)

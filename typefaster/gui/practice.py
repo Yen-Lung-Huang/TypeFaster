@@ -5,7 +5,7 @@ from __future__ import annotations
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime
 from pathlib import Path
 
 from typefaster.core.adaptive import (
@@ -105,9 +105,18 @@ class PracticeController:
                 self.content_id,
                 self.profile.stats[self.content_id],
                 self.profile.progress[self.content_id],
+                today=self._today,
             )
             self._sessions[self.content_id] = session
         return session
+
+    def _today(self) -> int | None:
+        """A number that grows by one each calendar day, from the local date."""
+
+        try:
+            return date.fromisoformat(self._now_iso()[:10]).toordinal()
+        except (TypeError, ValueError):
+            return None
 
     def press(self, text: str, held_shift: str | None) -> Keystroke | None:
         if self._screen == "shortcuts":

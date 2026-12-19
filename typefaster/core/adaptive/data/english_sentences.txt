@@ -72,3 +72,488 @@ Version 3.10 fixed the long-standing bug.
 Watch out! The floor is wet.
 Note: save your work every 15 minutes.
 He scored 86 on the first test and 97 on the next.
+# Phrases without punctuation, graded by key set (start keys + first k letters of etoinrhucmpgywbvxqz).
+# stage 3: adds o
+dad told a sad old tale
+a tall lad took a seat
+look at a lot of old tools
+a lad sold salted seafood at a stall
+do a set of tests at a desk
+dad lost a lot of old tools
+a toad sat at a lake at last
+dad ate a lot of stale toast
+let dad look at old sofas
+a flood soaked a lot of seats
+old folks took tea at a lake
+so sad to see a lost doll
+# stage 4: adds I
+it is still a little late
+I did a little edit to a file
+a little kid lost a kite
+I said I like tea at a deli
+lift a lid if it is still loose
+sail to a safe little isle
+a solid idea is a safe idea
+kids like to slide a lot
+I filed a list of tasks to do
+a field of tall lilies is ideal
+# stage 5: adds n
+a kind lad lent dad a tent
+nine little snails sat on a stone
+I need to send a note to dad
+do not sit on a dented tin lid
+listen to a little sonata in a salon
+a silent island is an ideal find
+send in a list of final details
+no one listens to an old sad tale
+I intend to dine on salad and noodles
+a kitten sat still on a soft sofa
+tennis is not as fast as it looks
+# stage 6: adds r
+read a letter to a dear friend
+it rained for an entire season
+trees line a dirt road near a lake
+I store dried food in a jar
+a red kite soars near a forest
+learn to roast a tender dinner
+a tired sailor rests on a stair
+enter at a rear door after dinner
+sort old folders in a neat order
+a train ride to an inland resort
+I learned a lot in art lessons
+# stage 7: adds h
+the other shirt is on the shelf
+she hid the old hat in the shed
+this is the shortest trail to the hills
+he held the door for his father
+a thin thread held the feather
+there is fresh fish on the dish
+the heater is hot so hands off
+the north shore has fine fresh air
+he read the first third of the thriller
+three horses rest in the shade
+# stage 8: adds u
+our house is under the old oak
+the tourists found the route into the hills
+turn around and run to the house
+the sun is out for another hour
+a student studies outside until sunset
+the nurse found the lost student
+the route runs into a tunnel
+use the fruit unless it tastes sour
+this furniture is solid and useful
+a tutor should not shout at students
+sudden thunder shook the house
+# stage 9: adds c
+the cat chased a cricket across the couch
+can I check the ticket for the concert
+the coach called each runner in turn
+a chef sliced onions in the kitchen
+the clock in the church is correct
+close the door and lock it at once
+the doctor has a clinic near the coast
+I like coffee and a chocolate cookie
+thick ice cracked on the cold creek
+children search the dock for lost coins
+# stage 10: adds m
+mom made a meal for the team
+some men met in the main room
+the moon seems dim from the main road
+remind me to mail the items home
+summer is a calm season on the farm
+the film made some of us smile
+mice hid under the old drum
+her mother mended the torn costume
+tell me the name of the last museum
+a storm made the stream much faster
+most customers order the mushroom omelet
+# stage 11: adds p
+please put the plates on the top shelf
+a paper map helps on a hard trip
+pick up some apples and a ripe peach
+the printer is out of paper
+keep the soup hot in a deep pot
+people stopped to pet the sheep
+the pilot kept the plane on its path
+tap the lamp once to dim it
+open the laptop and complete the report
+plant some pink tulips near the pond
+# stage 12: adds g
+the dog dug a huge hole outside
+a good night of sleep gets me going
+the girl sang a gentle song
+turn right at the orange sign
+I forgot to charge the phone again
+the engineer designed a stronger gate
+morning light is great for reading
+she is teaching a large group tonight
+the garage door is getting stuck again
+go get some eggs and green grapes
+# stage 13: adds y
+you can try again in thirty minutes
+my family stays at home on sundays
+they play in the yard on sunny days
+the sky is gray and cloudy today
+say yes only if you are ready
+your story made my day
+the youngest student enjoys poetry and history
+typing is easy once you try it daily
+I left my keys in the gym yesterday
+pay for the candy and say thank you
+# stage 14: adds w
+we will walk to work tomorrow
+who knows where the towels are
+the snow fell slowly all winter
+what do you want to watch tonight
+wait a while and the water will warm
+we saw two owls in the woods
+write down what you learned this week
+the window was wide open all weekend
+why was the whole crew away yesterday
+a warm sweater is welcome in windy weather
+# stage 15: adds b
+the baby bird is back in the nest
+bring a bottle of water to the beach
+both boys built a boat by the barn
+my brother bought a blue bicycle
+the library books are due back by sunday
+a rabbit hid behind the berry bush
+remember to buy bread and butter
+the bus should be here by noon
+nobody blames you for being a bit busy
+birds begin to sing before sunrise
+# stage 16: adds v
+we have five visitors this evening
+we love to drive along the river valley
+save every version of your work
+the movie was clever and very moving
+never leave the stove on overnight
+seven of us live above the bakery
+she gave me advice I still value
+the delivery arrived over an hour early
+have you ever visited a volcano
+our village has a harvest festival every year
+# stage 17: adds x
+the next exit is six miles away
+fix the text in the next box
+explain the example in extra detail
+we expect the exam to be easy
+relax and let the taxi take you home
+mix the flour with exactly six eggs
+a fox explored the yard at dusk
+the extra box was too expensive to ship
+ask an expert to explain the tax form
+the index lists sixty textbooks
+extend the deadline by six days
+# stage 18: adds q
+the queen asked a quick question
+be quiet for a quarter of an hour
+answer each question quickly and quietly
+we need equal squares for the quilt
+a squirrel ran quickly up the oak tree
+the antique shop is quite unique
+she requested a quote for the equipment
+this recipe requires a quart of liquid
+frequent practice quickly improves your technique
+the ducks quack beside a quiet lake
+wait in the queue at the aquarium
+# stage 19: adds z
+the lazy zebra dozed in the zoo
+we ordered a dozen pizzas for the party
+zoom out to see the whole maze
+a crazy puzzle amazed the whole class
+freeze the extra slices of pizza
+a cool breeze crossed the frozen lake
+organize the magazines by size
+the wizard won first prize at the quiz
+bees buzz lazily around the garden
+I realized my jacket zipper was stuck
+a lizard gazed at the hazy horizon
+
+# everyday sentences
+The kettle is about to boil.
+My shoes are still wet from the rain.
+Is the window open upstairs?
+We ran out of bread again.
+The bus was late this morning.
+She waters the plants at noon.
+I forgot my umbrella at home.
+Dinner will be ready soon.
+He works from home on Fridays.
+The soup needs a little salt.
+Can I borrow your charger?
+It looks like rain tonight.
+The cat sleeps by the heater.
+Our flight leaves at dawn.
+I'm proud of how far you came.
+Turn off the lights, please.
+The printer is out of paper.
+Snow covered the whole yard.
+Do you take sugar in coffee?
+My back feels better today.
+The exam is next Thursday.
+He left his coat on the chair.
+That movie made me laugh.
+The river is high this spring.
+Let me check my calendar.
+Her garden smells of mint.
+We painted the fence green.
+I need a new pair of glasses.
+The screen is too bright.
+Who is cooking tonight?
+Leaves fall early this year.
+The bakery opens at sunrise.
+Please save me a seat.
+I slept well last night.
+The password has expired.
+Hold the ladder steady.
+We took the scenic route.
+Your order has shipped.
+The baby finally fell asleep.
+I feel a bit nervous today.
+Stretch before you run.
+The milk has gone sour.
+Are the roads icy up there?
+He plays chess after dinner.
+The laptop needs an update.
+Fog hid the top of the hill.
+I'll call you after class.
+She packed a light lunch.
+The stairs creak at night.
+Drink some water first.
+My sister bakes on Sundays.
+Was the museum crowded?
+The meeting ran too long.
+Wash the rice before cooking.
+I'm glad you came by.
+The moon is bright tonight.
+Lunch is at 12:30 today.
+Wow, that was close!
+Bring 2 pens and a notebook.
+The shop (the small one) is shut.
+Page 47 of the book is missing.
+"Come in," she said with a smile.
+That is a well-known shortcut.
+The neighbors invited us over for dinner.
+I usually take the stairs instead of the lift.
+She keeps a spare key under the flower pot.
+The forecast says it will be sunny all week.
+We should book the tickets before they sell out.
+He forgot to attach the file to his message.
+My grandmother makes the best apple pie.
+The library closes early on the weekend.
+Could you turn the music down a little?
+I try to drink eight glasses of water a day.
+The children built a fort out of blankets.
+Our train was delayed by heavy snow.
+She is learning to play the violin this year.
+The battery lasts about a day and a half.
+Please water the plants while I'm away.
+A cool breeze came through the open window.
+He spilled coffee all over his notes.
+The trail gets steep near the waterfall.
+I need to renew my passport before summer.
+Do you want rice or noodles with that?
+The new manager seems fair and friendly.
+We watched the sunset from the rooftop.
+My phone keeps losing its signal in here.
+She felt calm after a long, warm bath.
+The teacher handed back our essays today.
+Fresh herbs make a simple meal taste better.
+He rides his bike to work in any weather.
+I can't remember where I parked the car.
+The hotel room had a view of the harbor.
+Thunder rolled across the valley all night.
+Let's split the bill evenly between us.
+She wrote a long letter to her old friend.
+The website was down for most of the morning.
+I'd rather study in the morning than at night.
+Frost covered the grass before sunrise.
+He was relieved to hear the good news.
+The doctor told me to get more sleep.
+We need to clean the kitchen before they arrive.
+A deer stood quietly at the edge of the field.
+Have you backed up your photos lately?
+The soup tastes even better the next day.
+I lost track of time while reading.
+She folded the laundry and put it away.
+Our team finished the project a day early.
+The airport was busy but well organized.
+Honey and lemon can soothe a sore throat.
+He practices his speech in front of a mirror.
+The garden needs weeding after all this rain.
+Why does the heater make that clicking noise?
+I was surprised by how quiet the city felt.
+They moved to a smaller flat near the station.
+The recipe calls for butter, flour, and eggs.
+A good chair makes long workdays easier.
+She smiled when she saw the finished painting.
+Is there a pharmacy open near the hotel?
+The pond freezes over every winter.
+The recipe needs 250 grams of flour.
+Our gate changed from 14 to 22 at the last minute.
+Great job! You passed every single test.
+The label read: "Keep in a cool, dry place."
+Set the oven to 180 degrees for 25 minutes.
+My sister-in-law visits us every spring.
+Reminder: the dentist is at 3:15 on Tuesday.
+After a long day at work, I like to cook something simple.
+The mountains looked blue in the distance as we drove north.
+She saved a little money each month for a trip abroad.
+If the weather stays dry, we can have lunch in the garden.
+He spent the whole afternoon fixing the leaking tap.
+The students formed small groups to discuss the chapter.
+I always feel more awake after a glass of cold water.
+Our neighbor's dog barks whenever the postman walks by.
+The old bridge was closed for repairs over the summer.
+Could you remind me to call the bank tomorrow morning?
+They planted tomatoes and beans along the sunny wall.
+My laptop slows down when too many programs are open.
+We took a wrong turn and found a lovely little village.
+The smell of fresh bread filled the entire street.
+She felt nervous before the interview, but it went well.
+A short walk after dinner helps me sleep much better.
+The ferry crosses the bay twice a day in the winter.
+He keeps his notes in a folder sorted by subject.
+It rained so hard that the gutters began to overflow.
+I'm learning to cook one new dish every single week.
+The office is quiet on Fridays because many people work remotely.
+Wild flowers grow along the path that leads to the beach.
+Did you remember to lock the back door before we left?
+The software update fixed the problem with the camera.
+Her cough got better after a few days of rest and tea.
+We packed sandwiches, fruit, and a large bottle of water.
+The lecture was long, yet nobody wanted to leave early.
+He was grateful for the help his friends had given him.
+The market sells fresh fish every morning except Monday.
+I set an alarm so that I wouldn't miss the early train.
+Clouds gathered over the hills, and the air turned cool.
+She borrowed three books about gardening from the library.
+Our kitchen gets plenty of light in the late afternoon.
+The mechanic said the car would be ready by tomorrow.
+Typing without looking takes patience and steady practice.
+They were thrilled to find seats near the front row.
+What would you like to do when the exams are finally over?
+The hikers stopped to rest beside a clear mountain stream.
+I keep a small notebook in my bag for sudden ideas.
+He washed the dishes while she dried and stacked them.
+The power went out, so we lit candles and played cards.
+A bowl of warm soup is perfect on a cold, windy evening.
+She checks her messages once in the morning and once at night.
+The museum's garden is a peaceful place to sit and think.
+We'll need a bigger table if everyone comes to dinner.
+He felt a little homesick during his first week abroad.
+The owls in the old barn start calling just after dark.
+I should stretch more often when I sit at my desk all day.
+The guide explained the history of the castle in detail.
+Would you mind watching my bag while I buy a ticket?
+Her new headphones block out most of the street noise.
+The class ended with a short quiz on the week's reading.
+Spring arrived late, but the cherry trees bloomed anyway.
+He was tired, so he made tea and went to bed early.
+Regular breaks keep your eyes from getting too tired.
+We couldn't decide between the beach and the mountains.
+The train to the coast leaves at 7:45 from platform 3.
+"I'll be there in ten minutes," he said over the phone.
+Please bring the following: a towel, a hat, and sunscreen.
+The temperature dropped to -5 degrees overnight (it felt colder).
+Our team won 3 games in a row - what a week!
+She ran 10 kilometers in under 55 minutes last Sunday.
+The well-known bakery on the corner sells out by 9 every day.
+Surprise! We brought a cake for your 30th birthday.
+When the rain finally stopped, the whole street smelled of wet earth and leaves.
+She decided to take the slower train so that she could enjoy the view of the coast.
+I've been trying to get up earlier, but the warm bed makes it difficult in winter.
+The report is almost finished, and I only need to check the figures once more.
+Before you leave the office, please make sure that all the windows are closed.
+My brother taught himself to cook by watching his grandmother in the kitchen.
+We found a quiet cafe near the station where we could wait for the next bus.
+Although the hike was tiring, the view from the summit was worth every step.
+He keeps a list of small tasks on his desk and crosses them off one by one.
+The children laughed as the puppy chased its own tail around the living room.
+If you save your work often, a sudden power cut will not ruin your afternoon.
+The farmers were pleased with the rain after such a long and dusty summer.
+She wondered whether she had remembered to switch off the iron before leaving.
+Our new flat is small, but it gets plenty of sunlight and has a lovely balcony.
+The doctor suggested a short walk each evening and less coffee in the afternoon.
+I felt much calmer once I had written down everything that was worrying me.
+They spent the weekend painting the bedroom walls a soft shade of yellow.
+The lecture covered a lot of material, so I'll read my notes again tonight.
+A thick layer of fog settled over the harbor, and the boats stayed in port.
+He apologized for being late and explained that his train had been cancelled.
+The smell of coffee drifted up the stairs and slowly woke the whole house.
+We should leave a little early, because the traffic is heavy on market days.
+Her favorite part of the day is the quiet hour before anyone else wakes up.
+The new keyboard feels strange at first, but you will get used to it quickly.
+After weeks of practice, she could finally play the whole piece from memory.
+Could you tell me how to get to the nearest post office from here, please?
+The birds return to the same tree every spring and build their nest again.
+He was worried about the exam, yet he answered every question with care.
+I usually make a large pot of stew on Sunday and eat it during the week.
+The storm knocked down several trees, but nobody in the village was hurt.
+She keeps her passport, tickets, and phone in the front pocket of her bag.
+Working in short, focused sessions helps me finish more than one long push.
+The path follows the river for a while and then climbs through a pine forest.
+We were delighted to hear that our old teacher still remembered our names.
+Don't forget to bring a warm jacket, since the evenings can be quite cold.
+The little shop on the corner sells fresh vegetables grown on a nearby farm.
+He turned off his phone so that he could read for an hour without interruption.
+It took us a whole morning to sort the old photographs into separate boxes.
+The city looks completely different at dawn, when the streets are still empty.
+She was so absorbed in her book that she nearly missed her stop on the bus.
+A balanced breakfast gives you enough energy to stay focused until lunchtime.
+The engineers tested the bridge carefully before they opened it to traffic.
+I'm not sure what went wrong, but restarting the computer solved the problem.
+The waiter recommended the grilled fish, and it turned out to be excellent.
+On clear nights, you can see thousands of stars from the hill behind our house.
+They agreed to meet at the fountain in the square if anyone got separated.
+Learning a new language takes time, but a little practice each day adds up.
+The house felt strangely quiet after the guests had gone home on Sunday night.
+He carefully wrapped the glasses in newspaper before packing them into the box.
+Why don't we cook at home tonight and save the restaurant for the weekend?
+The snow melted quickly in the afternoon sun, leaving puddles along the road.
+She felt a quiet sense of pride when she handed in the finished assignment.
+Our teacher asks us to explain each answer in our own words before we move on.
+The bees were busy among the lavender while we drank tea on the back porch.
+I'd like to visit the mountains again in autumn, when the leaves change color.
+Take a deep breath, relax your shoulders, and let your hands rest on the keys.
+The store is open from 9:00 to 18:30 on weekdays and closes at noon on Saturday.
+"Are you sure this is the right road?" she asked, looking at the map again.
+For the trip you will need three things: good boots, a raincoat, and a warm hat.
+We drove 320 kilometers in one day (with two short stops) and arrived before dark.
+What a wonderful surprise! I had no idea that all of you would be here tonight.
+The twenty-minute walk to school takes us past a bakery, a park, and a small pond.
+He read the sign aloud: "Please keep off the grass until the end of March."
+Flight 482 to the coast was delayed by 40 minutes because of strong winds.
+
+# Everyday numbers
+Take the train from platform 1.
+Room 11 is on the left.
+Please turn to page 1.
+We need 2 more chairs.
+The shop opens at 12.
+Meet me at gate 2.
+The next bus leaves at 3.
+We have 3 seats left.
+Read the first 3 pages.
+Turn to chapter 4.
+The last train leaves at 4.
+We walked 4 miles today.
+The store closes at 5.
+Give the tea 5 minutes.
+The ticket costs 5 dollars.
+Dinner is at 6.
+She ran 6 miles before work.
+The class starts on June 6.
+Set the alarm for 7.
+We stayed for 7 days.
+The train leaves at 7.
+The cafe opens at 8.
+We need 8 cups of water.
+Please read page 8.
+Call me after 9.
+The show starts at 9.
+There are 9 seats left.
+Take a break for 10 minutes.
+The bus stops here every 20 minutes.
+We have 30 minutes left.

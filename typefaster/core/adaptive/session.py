@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import random
+from collections import deque
+from collections.abc import Callable
 from dataclasses import dataclass
 
-from typefaster.core.adaptive.content import Progress
+from typefaster.core.adaptive.content import Progress, is_mastered, is_slow
 from typefaster.core.adaptive.generator import Prompt, next_prompt
-from typefaster.core.adaptive.stats import KeyStats
+from typefaster.core.adaptive.stats import MIN_SAMPLES, KeyStats
 from typefaster.core.layout import (
     ZHUYIN_MAPPING,
     KeyGuide,
@@ -21,6 +23,8 @@ HARD_STOP_SECONDS = 75.0
 _ZHUYIN_SYMBOLS = frozenset(ZHUYIN_MAPPING.values())
 _WEAKEST = 3
 _WEAKEST_MIN_SAMPLES = 5
+# How many recently shown corpus lines are kept from coming straight back.
+_RECENT = 120
 
 
 @dataclass(frozen=True)
@@ -44,12 +48,16 @@ class RoundSummary:
     total: int
     weakest: tuple[str, ...]
     unlocked: tuple[str, ...]
+    slow: tuple[str, ...] = ()
+    learning: tuple[str, ...] = ()
 
 
 class AdaptiveSession:
     """Runs rounds of one content against a player's statistics and progress.
 
-    Time is always passed in as seconds from any monotonic clock.
+    Time is always passed in as seconds from any monotonic clock. ``today``
+    returns a number that grows by one each calendar day (or ``None``); it
+    is what lets keys come up for review after days away.
     """
 
     def __init__(
@@ -58,11 +66,14 @@ class AdaptiveSession:
         stats: KeyStats,
         progress: Progress,
         rng: random.Random | None = None,
+        today: Callable[[], int | None] | None = None,
     ) -> None:
         self.content_id = content_id
         self.stats = stats
         self.progress = progress
         self.rng = rng or random.Random()
+        self._today = today or (lambda: None)
+        self._recent: deque[tuple[str, ...]] = deque(maxlen=_RECENT)
         self.summary: RoundSummary | None = None
         self._following: Prompt | None = None
         self.prompt = self._generate()
@@ -109,6 +120,7 @@ class AdaptiveSession:
             self._paused_total += now - self._paused_at
             self._paused_at = None
         self._last_correct = None
+        self._previous = None
 
     def expire(self, now: float) -> RoundSummary | None:
         if self.summary is not None or self._started is None:
@@ -156,11 +168,12 @@ class AdaptiveSession:
                 self._correct += 1
                 if self._last_correct is not None:
                     interval = (now - self._last_correct) * 1000.0
-            self.stats.record(target, correct, interval)
+            self.stats.record(target, correct, interval, self._today(), self._previous)
 
         round_done = False
         if correct:
             self._last_correct = now
+            self._previous = target
             self._attempted = False
             self.position += 1
             group_done = any(
@@ -188,15 +201,23 @@ class AdaptiveSession:
     # -- internals --------------------------------------------------------
 
     def _generate(self) -> Prompt:
-        return next_prompt(
-            self.content_id, self.progress.unlocked(), self.stats, self.rng
+        prompt = next_prompt(
+            self.content_id,
+            self.progress.unlocked(),
+            self.stats,
+            self.rng,
+            day=self._today(),
+            recent=tuple(self._recent),
         )
+        self._recent.extend(prompt.sources)
+        return prompt
 
     def _reset_round(self) -> None:
         self._started: float | None = None
         self._paused_at: float | None = None
         self._paused_total = 0.0
         self._last_correct: float | None = None
+        self._previous: str | None = None
         self._attempted = False
         self._correct = 0
         self._total = 0
@@ -217,6 +238,7 @@ class AdaptiveSession:
         seconds = self._elapsed(now)
         zhuyin = self.content_id == "zhuyin"
         newly = self.progress.try_unlock(self.stats)
+        weakest = self._weakest(exclude=newly)
         self.summary = RoundSummary(
             content_id=self.content_id,
             seconds=seconds,
@@ -225,7 +247,12 @@ class AdaptiveSession:
             accuracy=self._correct / self._total if self._total else 0.0,
             correct=self._correct,
             total=self._total,
-            weakest=self._weakest(exclude=newly),
+            weakest=weakest,
+            slow=tuple(s for s in weakest if is_slow(s, self.stats)),
+            learning=tuple(
+                s for s in self.progress.unlocked()
+                if not newly and self.stats.samples(s) < MIN_SAMPLES
+            )[:_WEAKEST],
             unlocked=(newly,) if newly else (),
         )
         return self.summary
@@ -240,12 +267,13 @@ class AdaptiveSession:
             for sid in self.progress.unlocked()
             if sid != exclude
             and self.stats.samples(sid) >= _WEAKEST_MIN_SAMPLES
-            and self.stats.accuracy(sid) < 1.0
+            and (self.stats.accuracy(sid) < 1.0 or is_slow(sid, self.stats))
         ]
         candidates.sort(
             key=lambda sid: (
+                is_mastered(sid, self.stats),
                 self.stats.accuracy(sid),
-                -(self.stats.interval_ms(sid) or 0.0),
+                -(gap if (gap := self.stats.interval_ms(sid)) is not None else float("inf")),
             )
         )
         return tuple(candidates[:_WEAKEST])

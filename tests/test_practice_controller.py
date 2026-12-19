@@ -178,3 +178,25 @@ def test_key_accuracy_skips_keys_the_keyboard_does_not_have() -> None:
         controller.session.stats.record("é", True, 100.0)
         controller.session.stats.record("a", True, 100.0)
     assert controller.key_accuracy() == {"a": 1.0}
+
+
+def test_local_calendar_day_reaches_stats_and_generation(monkeypatch) -> None:
+    from datetime import date
+
+    from typefaster.core.adaptive import session
+
+    original = session.next_prompt
+    days = []
+
+    def capture(*args, **kwargs):
+        days.append(kwargs.get("day"))
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(session, "next_prompt", capture)
+    controller, _ = _controller()
+    target = controller.session.current_target
+    controller.press(target, None)
+    day = date(2026, 12, 19).toordinal()
+    assert days[0] == day
+    assert controller.session.stats.due(target, day) == 0
+    assert controller.session.stats.due(target, day + 1) == 1

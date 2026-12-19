@@ -8,6 +8,9 @@ from typefaster.core.adaptive.stats import MIN_SAMPLES, KeyStats
 
 CONTENTS = ("english", "zhuyin", "code")
 MASTERY = 0.95
+# A key also has to be quick before the next one opens: on average no more
+# than this long after the key before it (600 ms is about 20 words a minute).
+TARGET_INTERVAL_MS = 600.0
 
 _ENGLISH_START = tuple("asdfjkl;")
 _ENGLISH_ORDER = (
@@ -51,7 +54,20 @@ def get_content(content_id: str) -> Content:
 
 
 def is_mastered(sid: str, stats: KeyStats) -> bool:
-    return stats.samples(sid) >= MIN_SAMPLES and stats.accuracy(sid) >= MASTERY
+    return (
+        stats.samples(sid) >= MIN_SAMPLES
+        and stats.accuracy(sid) >= MASTERY
+        and not is_slow(sid, stats)
+    )
+
+
+def is_slow(sid: str, stats: KeyStats) -> bool:
+    """Practised enough to judge, yet not reached quickly enough."""
+
+    if stats.samples(sid) < MIN_SAMPLES:
+        return False
+    interval = stats.interval_ms(sid)
+    return interval is None or interval > TARGET_INTERVAL_MS
 
 
 class Progress:

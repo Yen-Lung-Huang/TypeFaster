@@ -4,11 +4,13 @@ import pytest
 
 from typefaster.core.adaptive.content import (
     CONTENTS,
+    TARGET_INTERVAL_MS,
     Progress,
     get_content,
     is_mastered,
+    is_slow,
 )
-from typefaster.core.adaptive.stats import MIN_SAMPLES, KeyStats
+from typefaster.core.adaptive.stats import MIN_SAMPLES, WINDOW, KeyStats
 from typefaster.core.layout import ZHUYIN_MAPPING, build_key_guide
 
 
@@ -71,3 +73,32 @@ def test_fully_unlocked_content_stops_unlocking() -> None:
 def test_unknown_content_is_rejected() -> None:
     with pytest.raises(ValueError):
         get_content("klingon")
+
+
+def test_an_accurate_but_slow_key_blocks_the_next_unlock() -> None:
+    stats, progress = KeyStats(), Progress("english")
+    _master(stats, "asdfjkl")
+    for _ in range(MIN_SAMPLES):
+        stats.record(";", True, TARGET_INTERVAL_MS + 200.0)
+    assert is_slow(";", stats) and not is_mastered(";", stats)
+    assert progress.try_unlock(stats) is None
+
+    for _ in range(WINDOW):
+        stats.record(";", True, TARGET_INTERVAL_MS - 200.0)
+    assert not is_slow(";", stats)
+    assert progress.try_unlock(stats) == "e"
+
+
+def test_a_key_is_not_called_slow_before_it_can_be_judged() -> None:
+    stats = KeyStats()
+    stats.record("a", True, 1900.0)
+    assert not is_slow("a", stats)
+
+
+def test_mastery_needs_timing_and_includes_the_speed_boundary() -> None:
+    stats = KeyStats()
+    for _ in range(MIN_SAMPLES):
+        stats.record("a", True, None)
+        stats.record("s", True, TARGET_INTERVAL_MS)
+    assert is_slow("a", stats) and not is_mastered("a", stats)
+    assert is_mastered("s", stats)

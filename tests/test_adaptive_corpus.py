@@ -51,3 +51,19 @@ def test_zhuyin_corpus_only_uses_layout_symbols() -> None:
     allowed = set(ZHUYIN_MAPPING.values()) | {" "}
     for entry in load_corpus("zhuyin"):
         assert set(entry.targets) <= allowed
+
+
+@pytest.mark.parametrize("content_id", MINIMUMS)
+def test_no_duplicate_lines_and_valid_syllables(content_id: str) -> None:
+    import re
+
+    seen = set()
+    for entry in load_corpus(content_id):
+        labels = tuple(g.label for g in entry.groups)
+        assert labels not in seen
+        seen.add(labels)
+        if content_id == "zhuyin":
+            for group in entry.groups:
+                keys = entry.targets[group.start : group.start + group.length]
+                assert len(keys) >= 2
+                assert re.fullmatch(r"[ㄅ-ㄙ]?[ㄧㄨㄩ]?[ㄚ-ㄦ]?[ˊˇˋ˙ ]", "".join(keys))

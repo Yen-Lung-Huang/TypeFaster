@@ -69,3 +69,11 @@ def test_new_best_is_called_out(qapp) -> None:
     summary = RoundSummary("english", 60.0, 36.0, "wpm", 0.97, 180, 186, (), ())
     card.show_summary(summary, _rounds(30, 36), {}, THEME)
     assert card.compare_label.text() == "比上一回合 +6　個人最佳"
+
+
+def test_speed_threshold_is_visible_on_the_card(qapp) -> None:
+    card = _card(qapp)
+    summary = RoundSummary("english", 60, 15, "wpm", 1, 75, 75, ("a",), (), slow=("a",))
+    card.show_summary(summary, _rounds(15), {}, THEME)
+    assert "需加快：a" in card.weakest_label.text()
+    assert "600 毫秒" in card.weakest_label.text()

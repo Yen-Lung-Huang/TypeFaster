@@ -4,7 +4,7 @@ return x + 1
 def add(a, b):
 print("hello, world")
 import os, sys
-from pathlib import path
+from pathlib import Path
 while not done:
 x = [1, 2, 3]
 d = {"a": 1, "b": 2}
@@ -14,7 +14,7 @@ if a == b and c != d:
 result = f(x) or default
 with open(path) as f:
 lines = [line.strip() for line in f]
-except keyerror as error:
+except KeyError as error:
 assert len(items) > 0, "empty"
 const x = 10;
 let name = 'ada';
@@ -35,7 +35,7 @@ size_t n = sizeof(buf) / 4;
 a[i] = b[i] ^ key;
 mask = flags | 0x10;
 x <<= 2;
-p->next = null;
+p->next = NULL;
 #include <stdio.h>
 // todo: handle errors
 /* not used yet */
@@ -43,7 +43,7 @@ p->next = null;
 git commit -m "fix typo"
 cd ~/code/project
 ls -la | grep test
-echo $home
+echo $HOME
 cat file.txt > out.txt
 pip install -r requirements.txt
 select * from users where id = 1;
@@ -55,7 +55,7 @@ margin: 0 auto;
 user@example.com
 path = "c:\\users\\me"
 re.match(r"^\d+$", text)
-value = data.get("key", none)
+value = data.get("key", None)
 self.items.append((x, y))
 def __init__(self, name):
 if __name__ == "__main__":
@@ -65,6 +65,258 @@ total = sum(a * b for a, b in pairs)
 return None
 class Point:
 const MAX_SIZE = 10;
-ok = True if x else False
+y = a if x else b
 raise ValueError("bad input")
 String name = "Ada";
+int x = 0;
+select name from users;
+let total = 0;
+import numpy as np
+yield from items
+git checkout main
+select id from orders order by id desc;
+package main
+var name string
+typedef unsigned int uint;
+pub mod config;
+drop table users;
+return new Promise(
+export default function app(
+select count(
+static int parse(
+pub fn connect(
+raise RuntimeError(
+func handle(
+if (ok) return 1;
+while (running) tick();
+print(len(items))
+defer cancel()
+select count(id) from users;
+create table tags (id int);
+return Ok(());
+items.push(item);
+self.items.append(item)
+fmt.Println(err)
+python main.py
+select u.name from users u;
+document.body.focus();
+self.count.clone()
+int add(int a, int b);
+select id, name from users;
+return Math.max(a, b);
+func add(a, b int) int
+insert into points values (1, 2);
+return min(x, y), max(x, y)
+console.log(a, b, c);
+let count = 0;
+update users set age = 30 where id = 2;
+var count int = 0
+let mut total = 0;
+if (a == b) return 0;
+export EDITOR=vim
+lo, hi = 0, len(items)
+user_id = get_user_id()
+size_t n = 0;
+select first_name from users;
+let file_name = args.next();
+_, err = file.Read(buf)
+export NODE_ENV=production
+const MAX_RETRIES = 3;
+fmt.Println("hello, go")
+const name = "ada";
+puts("ready");
+echo "build finished"
+import "fmt"
+let name = "rust";
+data = Path("notes.txt").read_text()
+const mode = 'dark';
+text = ', '.join(names)
+select id from users where name = 'ada';
+char c = 'a';
+echo 'hello world'
+insert into tags (name) values ('new');
+let c = 'x';
+def area(self):
+default: return 0;
+let x: i32 = 5;
+use std::io;
+total := add(a, b)
+display: flex;
+let id: number = 1;
+std::string name = "ada";
+if (x == 0) {
+function init() {
+class User extends Model {
+fn render() {
+struct node {
+.container {
+type user struct {
+match self.state {
+function noop() {}
+const { name, age } = user;
+print(f"total: {total}")
+a { color: red; }
+body { margin: 0; }
+type point struct { x, y int }
+struct Point { x: i32, y: i32 }
+struct pair { int a; int b; };
+names = ["ada", "bob",
+const routes = [
+export const items = [
+urlpatterns = [
+"scripts": [
+let values = [
+ALLOWED_HOSTS = [
+first = items[0]
+int grid[3][3];
+names := []string{"a", "b"}
+let a = [1, 2, 3];
+const [a, b] = pair;
+"tags": ["a", "b"],
+let ids: number[] = [];
+// returns 0 if ok
+avg = total / count
+cat /etc/hosts
+import "./app.css";
+import "net/http"
+// safety: checked above
+source venv/bin/activate
+ls -la /var/log
+rm -rf build/
+font-size: 14px;
+background-color: white;
+last = items[-1]
+-- list active users
+n := len(items) - 1
+select price - cost from items;
+i++; count += 2;
+const sum = a + b;
+chmod +x deploy.sh
+sum += nums[i]
+mid = lo + (hi - lo) / 2;
+self.count += 1;
+update stats set hits = hits + 1;
+select * from orders limit 5;
+char *name = "ada";
+def run(*args, **kwargs):
+import * as path from "path";
+func (p *point) move() {
+let area = w * h;
+select count(*) from users;
+* { box-sizing: border-box; }
+if (a < b) return a;
+while i < len(items):
+select * from users where age < 30;
+for i := 0; i < 10; i++ {
+while i < n { i += 1; }
+results <- job.id
+mask = 1 << bit;
+items.filter(x => x > 0);
+p->count = 0;
+std::vector<int> v;
+<p>hello</p>
+<h1>title</h1>
+<ul><li>one</li><li>two</li></ul>
+<input type="text" name="q">
+fn add(a: i32, b: i32) -> i32 { a + b }
+value := <-results
+echo "done" > log.txt
+select * from items where price >= 10;
+<button type="submit">save</button>
+if (!ok) return -1;
+if (a !== b) { swap(a, b); }
+println!("hello, world");
+let v = vec![1, 2, 3];
+color: red !important;
+<!-- main content -->
+if err != nil { return err }
+select * from users where role != 'admin';
+#include <stdlib.h>
+#define MAX_LEN 256
+#!/bin/bash -e
+background: #1e1e1e;
+#header { height: 60px; }
+# returns the first match
+#[derive(Debug, Clone)]
+<a href="#top">back to top</a>
+if (a > 0 && b > 0) {
+swap(&a, &b);
+fn len(s: &str) -> usize {
+let r = &mut data;
+make && make install
+p := &point{x: 1, y: 2}
+<p>fish &amp; chips</p>
+cmd > out.log 2>&1
+cat log.txt | sort | uniq -c
+const name = input || "guest";
+flags |= FLAG_READY;
+let add = |a, b| a + b;
+type Id = string | number;
+if a || b { return true }
+cd build || exit 1
+select first || ' ' || last from users;
+printf("hello\n");
+re.split(r"\s+", line)
+echo -e "one\ntwo"
+char c = '\0';
+const lines = text.split("\n");
+fmt.Print("done\n")
+print!("{}\n", name);
+find . -name "*.py" -exec wc -l {} \;
+if n % 2 == 0:
+printf("%s: %d\n", name, n);
+width: 100%;
+const odd = n % 2 !== 0;
+fmt.Printf("%v\n", user)
+select * from users where name like 'a%';
+date +%Y-%m-%d
+if x % 3 == 0 { count += 1; }
+@app.route("/users")
+@media (max-width: 600px) {
+@import "base.css";
+@dataclass(frozen=True)
+npm install @types/node
+@Override public String toString() {
+ssh admin@server.local
+select * from users where email like '%@example.org';
+echo "hello, $USER"
+for f in *.txt; do echo $f; done
+export PATH=$PATH:/usr/local/bin
+$("#app").hide();
+$total = $price * $count;
+count=$((count + 1))
+$(CC) -o app main.c
+select * from users where id = $1;
+x ^= y; y ^= x; x ^= y;
+grep "^import" main.py
+hash = (hash * 31) ^ c;
+git reset --hard HEAD^
+"typescript": "^5.4.0",
+const re = /^[a-z0-9_]+$/;
+let x = a ^ 0xff;
+select 2 ^ 10 as kb;
+mask = ~flags & 0xff;
+source ~/.bashrc
+flags &= ~FLAG_DIRTY;
+~Widget() { delete data; }
+df = df[~df.name.isnull()]
+select * from users where name ~ '^a';
+type number interface { ~int | ~float64 }
+h1 ~ p { margin-top: 0; }
+const url = `/users/${id}`;
+now=`date +%s`
+select `name` from `users`;
+echo "today is `date`"
+return `hello, ${name}!`;
+Name string `json:"name"`
+run `npm install` first
+query := `select * from users`
+const name = user?.name ?? "guest";
+let file = File::open(path)?;
+select * from users where id = ?;
+int max = a > b ? a : b;
+if [ $? -ne 0 ]; then exit 1; fi
+function greet(name?: string) {}
+re.match(r"colou?r", word)
+let n: i32 = text.trim().parse()?;
+insert into logs (msg) values (?);

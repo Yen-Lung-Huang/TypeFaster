@@ -352,6 +352,11 @@ def render_ghost(
     shades[1:, 1] = np.clip(centres[order, 2] / top, 0.0, 1.0) * 255.0
     shades[1:, 2] = np.clip(facing[drawn].mean(axis=1), 0.0, 1.0) * 255.0
     shades[1:, 3] = 255
+    # Which finger each drawn face belongs to (0 = palm), so that fingers
+    # lying side by side can still be told apart.
+    owner = mesh.finger_share[drawn].mean(axis=1)
+    parts = np.zeros(len(order) + 1, dtype=np.int8)
+    parts[1:] = np.where(owner.max(axis=1) > 0.22, owner.argmax(axis=1) + 1, 0)
     tints = list(highlights.values())
     lead = None
     if tinted_fingers:
@@ -442,9 +447,18 @@ def render_ghost(
     np.copyto(lifted, lift, where=cover > 0.5)
     step, spare = solid, lift
     step.fill(0.0)
+    # Two fingers that overlap or touch keep a line between them even when
+    # they are at the same height. Use a stable tie-breaker so small
+    # changes in depth cannot flip the line from side to side.
+    part = _borrow("part", shape, np.int8)
+    parts.take(spot, out=part, mode="clip")
+    seam = _borrow("seam", shape, np.bool_)
+    seam.fill(False)
     for here, there in around:
         np.subtract(lifted[here], lifted[there], out=spare[here])
         np.maximum(step[here], spare[here], out=step[here])
+        mine, other = part[here], part[there]
+        seam[here] |= (mine > other) & (other > 0)
     step *= 1.0 / px
     step -= 6.0
     np.clip(step, 0.0, 1.0, out=step)
@@ -452,6 +466,13 @@ def render_ghost(
         step *= cover
         _smooth(step, 1)
         step *= 0.8
+        np.maximum(stroke, step, out=stroke)
+    if seam.any():
+        np.copyto(step, seam)
+        step *= cover
+        _smooth(step, 2)
+        step *= 1.35
+        np.minimum(step, 0.8, out=step)
         np.maximum(stroke, step, out=stroke)
 
     # "Fresnel" fill: lighter where the skin turns away from the viewer.

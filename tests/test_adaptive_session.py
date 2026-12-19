@@ -131,3 +131,68 @@ def test_live_numbers_match_the_summary_formula() -> None:
     speed, accuracy = session.live(30.0)
     assert abs(speed - 1 / 5 / (30.0 / 60)) < 1e-6
     assert accuracy == 0.5
+
+
+def test_days_and_transitions_are_recorded_while_typing() -> None:
+    days = iter([20, 20, 20, 20, 23, 23, 23, 23, 23, 23])
+    session = AdaptiveSession(
+        "english",
+        KeyStats(),
+        Progress("english"),
+        random.Random(7),
+        today=lambda: next(days),
+    )
+    session.prompt, session.position = (
+        Prompt("word", tuple("asas"), (Group("asas", 0, 4),)),
+        0,
+    )
+    for index, key in enumerate("as"):
+        session.submit(key, None, index * 0.2)
+    assert session.stats.due("a", 23) == 1.0
+    for _ in range(3):
+        session.stats.record("s", False, None, previous="a")
+    assert session.stats.pair_need("a", "s") > 0  # the typed pair was counted too
+
+
+def test_a_pause_breaks_the_transition() -> None:
+    session = _session("asdf")
+    session.submit("a", None, 0.0)
+    session.pause(0.1)
+    session.resume(5.0)
+    session.submit("s", None, 5.1)
+    for _ in range(3):
+        session.stats.record("s", False, None, previous="a")
+    assert session.stats.pair_need("a", "s") == 0.0  # only three attempts known
+
+
+def test_the_same_line_is_not_served_twice_in_a_row() -> None:
+    content = Progress("english", unlocked_count=99)
+    stats = KeyStats()
+    for sid in content.unlocked():
+        for _ in range(20):
+            stats.record(sid, True, 200)
+    session = AdaptiveSession("english", stats, content, random.Random(3))
+    seen: list[tuple[str, ...]] = list(session.prompt.sources)
+    for _ in range(40):
+        session.next_round()
+        assert not set(session.prompt.sources) & set(seen[-20:])
+        seen.extend(session.prompt.sources)
+
+
+def test_a_slow_key_is_reported_among_the_weakest() -> None:
+    session = _session("as df")
+    for _ in range(25):
+        session.stats.record("a", True, 900.0)
+        session.stats.record("s", True, 150.0)
+    assert session._weakest(exclude=None) == ("a",)
+
+
+def test_slow_blocker_precedes_mastered_keys_with_one_slip() -> None:
+    session = _session()
+    for i in range(30):
+        for sid in "sdf":
+            session.stats.record(sid, i != 0, 150)
+        session.stats.record("a", True, 800)
+    summary = session._finish(60)
+    assert summary.weakest[0] == "a"
+    assert summary.slow == ("a",)

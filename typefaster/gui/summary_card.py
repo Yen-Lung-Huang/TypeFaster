@@ -7,6 +7,7 @@ from PySide6.QtGui import QColor, QPainter, QPen, QPolygonF
 from PySide6.QtWidgets import QFrame, QLabel, QVBoxLayout, QWidget
 
 from typefaster.core.adaptive import RoundSummary
+from typefaster.core.adaptive.content import TARGET_INTERVAL_MS
 from typefaster.core.layout import get_key_specs
 from typefaster.gui.practice import sid_label
 
@@ -171,9 +172,17 @@ class SummaryCard(QWidget):
             record = "個人最佳" if best >= 0 else f"距個人最佳 {best:+.0f}"
             self.compare_label.setText(f"比上一回合 {previous:+.0f}　{record}")
 
-        if summary.weakest:
+        if summary.slow:
+            names = "、".join(sid_label(s) for s in summary.slow)
+            self.weakest_label.setText(
+                f"需加快：{names}（平均每鍵 {TARGET_INTERVAL_MS:g} 毫秒內）"
+            )
+        elif summary.weakest:
             names = "、".join(sid_label(sid) for sid in summary.weakest)
             self.weakest_label.setText(f"還弱的鍵：{names}")
+        elif summary.learning:
+            names = "、".join(sid_label(s) for s in summary.learning)
+            self.weakest_label.setText(f"還需累積練習：{names}")
         else:
             self.weakest_label.setText("沒有特別弱的鍵")
         self.unlocked_label.setVisible(bool(summary.unlocked))

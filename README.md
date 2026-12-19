@@ -36,9 +36,22 @@ typing). You must press the right key
 to move on, and only the first press at each position is scored.
 
 Each content starts with a small set of keys and unlocks one more when every
-unlocked key has at least 20 samples at 95% accuracy. Prompts lean toward the
-keys you are slowest or least accurate on, and grow from key drills to words,
-sentences and passages as more keys open up.
+unlocked key has at least 20 samples at 95% accuracy and is reached within
+600 ms on average (about 20 WPM). Keys that are accurate but still slow are
+marked on the round card. Gaps from two to five seconds count as two seconds,
+and gaps of five seconds or more are treated as idle time.
+
+Prompts grow from key drills to words, sentences and passages as more keys
+open up, and are chosen to give you the practice you need most:
+
+- keys you are slow or inaccurate on, and keys you have only just unlocked;
+- transitions between two keys that you fumble or take long over;
+- keys you have not practised for a while: each key has a review interval
+  that doubles (up to 60 days) when you still get it right after the wait and
+  halves when you do not. Early practice leaves the next review date unchanged;
+- sentences near the length you type in about ten seconds, so they get longer
+  as you get faster;
+- lines you have not just seen: recently shown lines are held back.
 
 - **英文** — home row first, then letters by frequency, punctuation, capitals,
   digits and a few more symbols.
