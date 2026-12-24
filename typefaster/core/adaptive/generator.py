@@ -9,7 +9,11 @@ from dataclasses import dataclass
 from functools import cache
 from itertools import pairwise
 
-from typefaster.core.adaptive.content import get_content, is_mastered
+from typefaster.core.adaptive.content import (
+    TARGET_INTERVAL_MS,
+    get_content,
+    is_mastered,
+)
 from typefaster.core.adaptive.corpus import Entry, Group, load_corpus
 from typefaster.core.adaptive.stats import MIN_SAMPLES, KeyStats, stat_id
 
@@ -67,6 +71,7 @@ def next_prompt(
     rng: random.Random,
     day: int | None = None,
     recent: Sequence[tuple[str, ...]] = (),
+    target_ms: float = TARGET_INTERVAL_MS,
 ) -> Prompt:
     """The next thing to type.
 
@@ -76,7 +81,6 @@ def next_prompt(
 
     content = get_content(content_id)
     allowed = set(unlocked) | {" "}
-    lower = content_id == "english" and "UPPER" not in allowed
     weights: dict[str, float] = {}
 
     def weight_of(target: str) -> float:
@@ -118,10 +122,8 @@ def next_prompt(
         return value
 
     pools: dict[str, list[Entry]] = {"word": [], "sentence": [], "passage": []}
-    corpus = _lowercase_english() if lower else load_corpus(content_id)
-    for entry in corpus:
-        if all(stat_id(target) in allowed for target in entry.targets):
-            pools[entry.kind].append(entry)
+    for entry in entries_for(content_id, allowed):
+        pools[entry.kind].append(entry)
 
     def pick(entries: Sequence[Entry], used: Collection[Entry] = ()) -> Entry:
         entries = _rested(entries, recent, used)
@@ -132,7 +134,7 @@ def next_prompt(
         for _ in range(_WORDS_PER_RUN):
             pool = entries if len(words) < len(entries) else pools["word"]
             words.append(pick(pool, words))
-        return _joined("word", words, spaced=content_id != "zhuyin")
+        return joined("word", words, spaced=content_id != "zhuyin")
 
     def word_run() -> Prompt:
         return run_of(pools["word"])
@@ -147,11 +149,11 @@ def next_prompt(
                 letters[rng.randrange(len(letters))] = focus
             groups.append("".join(letters))
         entries = [Entry("word", tuple(g), (Group(g, 0, len(g)),)) for g in groups]
-        return _joined("drill", entries, spaced=content_id != "zhuyin")
+        return joined("drill", entries, spaced=content_id != "zhuyin")
 
     # Rare keys also need focused practice after a slip in a full window.
     pending = sorted(
-        sid for sid in allowed if sid != " " and not is_mastered(sid, stats)
+        sid for sid in allowed if sid != " " and not is_mastered(sid, stats, target_ms)
     )
     if pending and rng.random() < _FOCUS_CHANCE:
         focus = rng.choice(pending)
@@ -179,6 +181,19 @@ def next_prompt(
     if len(pools["word"]) >= _MIN_WORDS and roll < 0.8:
         return word_run()
     return drill()
+
+
+def entries_for(content_id: str, unlocked: Collection[str]) -> tuple[Entry, ...]:
+    """The corpus lines that need no key outside ``unlocked`` and the space."""
+
+    allowed = set(unlocked) | {" "}
+    lower = content_id == "english" and "UPPER" not in allowed
+    corpus = _lowercase_english() if lower else load_corpus(content_id)
+    return tuple(
+        entry
+        for entry in corpus
+        if all(stat_id(target) in allowed for target in entry.targets)
+    )
 
 
 def _rested(
@@ -223,7 +238,7 @@ def _lowered(entry: Entry) -> Entry:
     )
 
 
-def _joined(kind: str, entries: Sequence[Entry], spaced: bool) -> Prompt:
+def joined(kind: str, entries: Sequence[Entry], spaced: bool) -> Prompt:
     """Entries end to end, with a space after all but the last when ``spaced``."""
 
     targets: list[str] = []

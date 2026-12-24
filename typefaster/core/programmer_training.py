@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Literal
 
@@ -70,9 +71,21 @@ class TrainingAttempt:
 class ProgrammerTrainingSession:
     """Run one accuracy-first lesson through a small, UI-independent seam."""
 
-    def __init__(self, curriculum: ProgrammerCurriculum | None = None) -> None:
+    def __init__(
+        self,
+        curriculum: ProgrammerCurriculum | None = None,
+        plan: Callable[[TrainingLesson], TrainingLesson] | None = None,
+        on_first_attempt: Callable[[str, bool], None] | None = None,
+    ) -> None:
+        """``plan`` picks what each run of a lesson asks for (all of it, in
+        order, by default); ``on_first_attempt`` is told how the first answer
+        to each exercise went."""
+
         self.curriculum = curriculum or load_programmer_curriculum()
-        self._lesson = self.curriculum.lessons[0]
+        self._plan = plan or (lambda lesson: lesson)
+        self._on_first_attempt = on_first_attempt
+        self._missed_current = False
+        self._lesson = self._plan(self.curriculum.lessons[0])
         self._exercise_index = 0
         self._character_index = 0
         self._correct_count = 0
@@ -80,7 +93,8 @@ class ProgrammerTrainingSession:
         self._mistakes: dict[str, int] = {}
 
     def select_lesson(self, lesson_id: str) -> TrainingSnapshot:
-        self._lesson = self.curriculum.lesson(lesson_id)
+        self._lesson = self._plan(self.curriculum.lesson(lesson_id))
+        self._missed_current = False
         self._exercise_index = 0
         self._character_index = 0
         self._correct_count = 0
@@ -108,6 +122,9 @@ class ProgrammerTrainingSession:
             expected = exercise.target[self._character_index]
 
         correct = normalized == expected
+        if self._on_first_attempt is not None and not self._missed_current:
+            self._on_first_attempt(expected, correct)
+        self._missed_current = not correct
         self._total_count += 1
         if correct:
             self._correct_count += 1
@@ -191,7 +208,7 @@ class ProgrammerTrainingSession:
     def _coaching(self, completed: bool, passed: bool | None, accuracy: float) -> str:
         if completed:
             if passed:
-                return "準確度達標。保持放鬆與穩定，再進入下一課。"
+                return "準確度達標。保持放鬆與穩定。"
             return (
                 f"本次 {accuracy:.1f}%，尚未達到 {self._lesson.minimum_accuracy:.0f}%。"
                 "放慢並重練；目標是建立正確動作，不是追求速度。"
@@ -238,7 +255,14 @@ def _canonical_key(value: str) -> str:
     lowered = value.lower()
     if lowered.startswith("f") and lowered[1:].isdigit():
         return lowered.upper()
-    names = {"down": "Down", "up": "Up"}
+    names = {
+        "down": "Down",
+        "up": "Up",
+        "left": "Left",
+        "right": "Right",
+        "enter": "Enter",
+        "return": "Enter",
+    }
     if lowered in names:
         return names[lowered]
     raise ValueError(f"unsupported shortcut key: {value}")
@@ -270,6 +294,26 @@ def load_programmer_curriculum() -> ProgrammerCurriculum:
                     _shortcut("Alt+Up", "將目前程式行向上移動。"),
                     _shortcut("Alt+Down", "將目前程式行向下移動。"),
                     _shortcut("Ctrl+D", "選取下一個相同文字。"),
+                    _shortcut("Ctrl+S", "儲存檔案。"),
+                    _shortcut("Ctrl+X", "剪下；沒有選取時剪下整行。"),
+                    _shortcut("Ctrl+C", "複製；沒有選取時複製整行。"),
+                    _shortcut("Ctrl+V", "貼上。"),
+                    _shortcut("Ctrl+Y", "重做剛才復原的動作。"),
+                    _shortcut("Ctrl+H", "在目前檔案取代文字。"),
+                    _shortcut("Ctrl+G", "跳到指定行號。"),
+                    _shortcut("Ctrl+Shift+P", "開啟命令選擇區。"),
+                    _shortcut("Ctrl+Shift+K", "刪除整行。"),
+                    _shortcut("Ctrl+Enter", "在下方插入新的一行。"),
+                    _shortcut("Ctrl+L", "選取整行。"),
+                    _shortcut("F2", "重新命名這個符號。"),
+                    _shortcut("Ctrl+.", "開啟快速修正。"),
+                    _shortcut("Alt+Left", "回到上一個游標位置。"),
+                    _shortcut("Ctrl+Shift+O", "跳到檔案裡的某個符號。"),
+                    _shortcut("Ctrl+B", "顯示或隱藏側邊欄。"),
+                    _shortcut("Ctrl+`", "顯示或隱藏終端機。"),
+                    _shortcut("F8", "跳到下一個錯誤或警告。"),
+                    _shortcut("F5", "開始偵錯。"),
+                    _shortcut("F9", "在目前行切換中斷點。"),
                 ),
             ),
         )

@@ -31,12 +31,13 @@ def test_only_the_shortcut_lesson_remains() -> None:
     assert [lesson.id for lesson in curriculum.lessons] == ["shortcuts"]
 
 
-def test_shortcut_lesson_keeps_its_ten_exercises() -> None:
+def test_shortcut_lesson_starts_with_the_ten_basics() -> None:
     lesson = load_programmer_curriculum().lesson("shortcuts")
 
     assert lesson.title == "編輯器快捷鍵"
     assert lesson.minimum_accuracy == 97.0
-    assert lesson.targets == (
+    assert len(set(lesson.targets)) == len(lesson.targets) == 30
+    assert lesson.targets[:10] == (
         "Ctrl+F",
         "Ctrl+P",
         "F12",

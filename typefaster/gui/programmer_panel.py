@@ -53,7 +53,7 @@ class ProgrammerTrainingPanel(QWidget):
             self.lesson_selector.hide()
             self.lesson_caption.hide()
 
-        self.restart_button = QPushButton("重新練習本課")
+        self.restart_button = QPushButton("重新開始")
         self.restart_button.clicked.connect(self.restart)
         self.goal_label = QLabel()
         self.goal_label.setWordWrap(True)
@@ -115,6 +115,10 @@ class ProgrammerTrainingPanel(QWidget):
 
     def keyPressEvent(self, event: QKeyEvent) -> None:
         if self.snapshot.lesson_completed:
+            if event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
+                self.restart()
+                event.accept()
+                return
             super().keyPressEvent(event)
             return
         if self.snapshot.input_kind == "shortcut":
@@ -193,7 +197,7 @@ class ProgrammerTrainingPanel(QWidget):
         if state.lesson_completed:
             self.target_label.setText("本課完成")
             result = "達標" if state.lesson_passed else "請重練"
-            self.progress_label.setText(result)
+            self.progress_label.setText(f"{result}　按 Enter 再練一輪")
         else:
             self.target_label.setText(state.current_target)
             cursor = "▌" if state.input_kind == "text" else "按下："

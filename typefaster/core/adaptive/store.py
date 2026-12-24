@@ -23,6 +23,10 @@ class Profile:
     rounds: list[dict] = field(default_factory=list)
     recovered: bool = False
     settings: dict = field(default_factory=dict)
+    # Practice that has no keys to unlock keeps its statistics here.
+    shortcuts: KeyStats = field(default_factory=KeyStats)
+    custom: KeyStats = field(default_factory=KeyStats)
+    custom_text: str = ""
 
 
 def _fresh(recovered: bool = False) -> Profile:
@@ -63,13 +67,18 @@ def load_profile(path: Path) -> Profile:
     profile = _fresh()
     stats = data.get("stats")
     progress = data.get("progress")
+    levels = data.get("levels")
     for content_id in CONTENTS:
         if isinstance(stats, dict):
             profile.stats[content_id] = KeyStats.from_dict(stats.get(content_id))
-        count = progress.get(content_id) if isinstance(progress, dict) else 0
-        if isinstance(count, bool) or not isinstance(count, int):
-            count = 0
-        profile.progress[content_id] = Progress(content_id, count)
+        profile.progress[content_id] = Progress(
+            content_id, _count(progress, content_id), _count(levels, content_id)
+        )
+    profile.shortcuts = KeyStats.from_dict(data.get("shortcuts"))
+    profile.custom = KeyStats.from_dict(data.get("custom"))
+    text = data.get("custom_text")
+    if isinstance(text, str):
+        profile.custom_text = text
     rounds = data.get("rounds")
     if isinstance(rounds, list):
         kept = [entry for entry in rounds if _usable_round(entry)]
@@ -78,6 +87,11 @@ def load_profile(path: Path) -> Profile:
     if isinstance(settings, dict):
         profile.settings = settings
     return profile
+
+
+def _count(values: object, content_id: str) -> int:
+    count = values.get(content_id) if isinstance(values, dict) else 0
+    return count if isinstance(count, int) and not isinstance(count, bool) else 0
 
 
 def _usable_round(entry: object) -> bool:
@@ -107,6 +121,10 @@ def save_profile(path: Path, profile: Profile) -> bool:
         "progress": {
             key: progress.unlocked_count for key, progress in profile.progress.items()
         },
+        "levels": {key: progress.level for key, progress in profile.progress.items()},
+        "shortcuts": profile.shortcuts.to_dict(),
+        "custom": profile.custom.to_dict(),
+        "custom_text": profile.custom_text,
         "rounds": profile.rounds[-MAX_ROUNDS:],
         "settings": profile.settings,
     }

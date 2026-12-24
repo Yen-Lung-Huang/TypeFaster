@@ -4,7 +4,14 @@ from __future__ import annotations
 
 from PySide6.QtCore import Qt, QVariantAnimation, Signal
 from PySide6.QtGui import QColor, QPainter, QPixmap
-from PySide6.QtWidgets import QFrame, QLabel, QPushButton, QVBoxLayout, QWidget
+from PySide6.QtWidgets import (
+    QFrame,
+    QHBoxLayout,
+    QLabel,
+    QPushButton,
+    QVBoxLayout,
+    QWidget,
+)
 
 SECTIONS = (
     (
@@ -14,6 +21,7 @@ SECTIONS = (
             ("english", "英文"),
             ("zhuyin", "注音"),
             ("code", "程式符號"),
+            ("custom", "自訂文字"),
             ("shortcuts", "編輯器快捷鍵"),
         ),
     ),
@@ -25,6 +33,14 @@ SECTIONS = (
     ("hands", "手的引導", (("on", "開"), ("auto", "自動淡出"), ("off", "關"))),
     ("dark", "深色模式", ((True, "開"), (False, "關"))),
 )
+# Things to do rather than choices to keep.
+ACTIONS = (
+    ("placement", "程度檢測 (F5)"),
+    ("progress", "進度 (F6)"),
+    ("edit_text", "編輯自訂文字"),
+)
+_IN_A_ROW = frozenset({"labels", "hands", "dark"})
+_WIDTH = 240
 FADE_MS = 160
 
 
@@ -99,6 +115,7 @@ class MenuPanel(QFrame):
     """Vertical list of settings; emits ``changed(kind, value)`` on a new choice."""
 
     changed = Signal(str, object)
+    triggered = Signal(str)
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -115,20 +132,41 @@ class MenuPanel(QFrame):
             if layout.count():
                 layout.addSpacing(10)
             layout.addWidget(caption)
+            target = layout
+            if kind in _IN_A_ROW:
+                target = QHBoxLayout()
+                target.setSpacing(2)
+                layout.addLayout(target)
             for value, text in choices:
-                button = QPushButton(text)
-                button.setObjectName("menuItem")
+                button = self._button(text)
                 button.setCheckable(True)
-                button.setFixedWidth(220)
-                button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-                button.setCursor(Qt.CursorShape.PointingHandCursor)
+                if kind in _IN_A_ROW:
+                    button.setProperty("segment", True)
+                else:
+                    button.setFixedWidth(_WIDTH)
                 button.clicked.connect(
                     lambda _checked=False, k=kind, v=value: self._choose(k, v)
                 )
-                layout.addWidget(button)
+                target.addWidget(button)
                 self.buttons[(kind, value)] = button
+        layout.addSpacing(10)
+        self.action_buttons: dict[str, QPushButton] = {}
+        for name, text in ACTIONS:
+            button = self._button(text)
+            button.setFixedWidth(_WIDTH)
+            button.clicked.connect(lambda _=False, n=name: self.triggered.emit(n))
+            layout.addWidget(button)
+            self.action_buttons[name] = button
         self.adjustSize()
         self.hide()
+
+    @staticmethod
+    def _button(text: str) -> QPushButton:
+        button = QPushButton(text)
+        button.setObjectName("menuItem")
+        button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        button.setCursor(Qt.CursorShape.PointingHandCursor)
+        return button
 
     def set_values(self, screen: str, labels: str, hands: str, dark: bool) -> None:
         self._values = {
@@ -163,6 +201,11 @@ class MenuPanel(QFrame):
                 padding: 7px 10px;
                 text-align: left;
                 font-size: 14px;
+            }}
+            #menuItem[segment="true"] {{
+                padding: 7px 2px;
+                text-align: center;
+                font-size: 13px;
             }}
             #menuItem:hover:!checked {{ background: {theme["key_special"]}; }}
             #menuItem:checked {{

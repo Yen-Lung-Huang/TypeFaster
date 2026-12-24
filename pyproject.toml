@@ -1,3 +1,7 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
 [project]
 name = "typefaster"
 version = "0.1.0"
@@ -12,6 +16,13 @@ dependencies = [
 [project.scripts]
 typefaster = "typefaster.gui.app:main"
 
+[tool.setuptools.packages.find]
+include = ["typefaster*"]
+
+[tool.setuptools.package-data]
+"typefaster.core.adaptive" = ["data/*.txt"]
+"typefaster.gui" = ["assets/hands/*"]
+
 [tool.pyside6-project]
 files = [
     "run_gui.py",
@@ -22,11 +33,15 @@ files = [
     "typefaster/core/adaptive/__init__.py",
     "typefaster/core/adaptive/content.py",
     "typefaster/core/adaptive/corpus.py",
+    "typefaster/core/adaptive/custom.py",
     "typefaster/core/adaptive/generator.py",
+    "typefaster/core/adaptive/placement.py",
+    "typefaster/core/adaptive/report.py",
     "typefaster/core/adaptive/session.py",
     "typefaster/core/adaptive/stats.py",
     "typefaster/core/adaptive/store.py",
     "typefaster/core/programmer_training.py",
+    "typefaster/core/shortcut_drill.py",
     "typefaster/gui/__init__.py",
     "typefaster/gui/app.py",
     "typefaster/gui/fonts.py",
@@ -36,6 +51,8 @@ files = [
     "typefaster/gui/menu_panel.py",
     "typefaster/gui/practice.py",
     "typefaster/gui/programmer_panel.py",
+    "typefaster/gui/progress_page.py",
     "typefaster/gui/summary_card.py",
     "typefaster/gui/text_line.py",
+    "typefaster/gui/text_page.py",
 ]

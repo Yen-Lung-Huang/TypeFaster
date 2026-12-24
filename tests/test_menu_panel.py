@@ -13,7 +13,7 @@ def test_menu_lists_every_choice_in_chinese(qapp) -> None:
     texts = {key: button.text() for key, button in menu.buttons.items()}
     assert texts[("screen", "code")] == "程式符號" and texts[("screen", "shortcuts")] == "編輯器快捷鍵"
     assert texts[("labels", "both")] == "兩者" and texts[("hands", "auto")] == "自動淡出"
-    assert texts[("dark", True)] == "開" and len(texts) == 13
+    assert texts[("dark", True)] == "開" and len(texts) == 14
 
 
 def test_set_values_is_silent_and_clicks_report_changes(qapp) -> None:

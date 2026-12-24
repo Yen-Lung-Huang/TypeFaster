@@ -7,7 +7,12 @@ from collections import deque
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from typefaster.core.adaptive.content import Progress, is_mastered, is_slow
+from typefaster.core.adaptive.content import (
+    TARGET_INTERVAL_MS,
+    Progress,
+    is_mastered,
+    is_slow,
+)
 from typefaster.core.adaptive.generator import Prompt, next_prompt
 from typefaster.core.adaptive.stats import MIN_SAMPLES, KeyStats
 from typefaster.core.layout import (
@@ -50,6 +55,9 @@ class RoundSummary:
     unlocked: tuple[str, ...]
     slow: tuple[str, ...] = ()
     learning: tuple[str, ...] = ()
+    target_ms: float = TARGET_INTERVAL_MS
+    leveled_up: bool = False
+    placement: bool = False
 
 
 class AdaptiveSession:
@@ -59,6 +67,9 @@ class AdaptiveSession:
     returns a number that grows by one each calendar day (or ``None``); it
     is what lets keys come up for review after days away.
     """
+
+    round_seconds = ROUND_SECONDS
+    hard_stop_seconds = HARD_STOP_SECONDS
 
     def __init__(
         self,
@@ -101,7 +112,7 @@ class AdaptiveSession:
     # -- the clock --------------------------------------------------------
 
     def remaining(self, now: float) -> float:
-        return max(0.0, ROUND_SECONDS - self._elapsed(now))
+        return max(0.0, self.round_seconds - self._elapsed(now))
 
     def live(self, now: float) -> tuple[float, float]:
         """Speed and accuracy so far, by the same formulas as the summary."""
@@ -125,7 +136,7 @@ class AdaptiveSession:
     def expire(self, now: float) -> RoundSummary | None:
         if self.summary is not None or self._started is None:
             return None
-        if self._elapsed(now) < HARD_STOP_SECONDS:
+        if self._elapsed(now) < self.hard_stop_seconds:
             return None
         return self._finish(now)
 
@@ -169,6 +180,7 @@ class AdaptiveSession:
                 if self._last_correct is not None:
                     interval = (now - self._last_correct) * 1000.0
             self.stats.record(target, correct, interval, self._today(), self._previous)
+            self._scored(target, correct, interval)
 
         round_done = False
         if correct:
@@ -180,12 +192,13 @@ class AdaptiveSession:
                 group.start + group.length == self.position
                 for group in self.prompt.groups
             )
-            if self.position >= len(self.prompt.targets):
+            prompt_done = self.position >= len(self.prompt.targets)
+            if prompt_done:
                 group_done = True
                 self.prompt = self._following or self._generate()
                 self._following = None
                 self.position = 0
-            if group_done and self._elapsed(now) >= ROUND_SECONDS:
+            if group_done and self._is_over(now, prompt_done):
                 self._finish(now)
                 round_done = True
 
@@ -200,6 +213,20 @@ class AdaptiveSession:
 
     # -- internals --------------------------------------------------------
 
+    def _scored(self, target: str, correct: bool, interval: float | None) -> None:
+        """Called for every scored press; for subclasses."""
+
+    def _is_over(self, now: float, prompt_done: bool) -> bool:
+        """Whether the round ends here, at the end of a word."""
+
+        del prompt_done
+        return self._elapsed(now) >= self.round_seconds
+
+    def _tracked(self) -> tuple[str, ...]:
+        """The keys the summary may comment on."""
+
+        return self.progress.unlocked()
+
     def _generate(self) -> Prompt:
         prompt = next_prompt(
             self.content_id,
@@ -208,6 +235,7 @@ class AdaptiveSession:
             self.rng,
             day=self._today(),
             recent=tuple(self._recent),
+            target_ms=self.progress.target_ms,
         )
         self._recent.extend(prompt.sources)
         return prompt
@@ -237,7 +265,9 @@ class AdaptiveSession:
     def _finish(self, now: float) -> RoundSummary:
         seconds = self._elapsed(now)
         zhuyin = self.content_id == "zhuyin"
+        target_ms = self.progress.target_ms
         newly = self.progress.try_unlock(self.stats)
+        leveled_up = not newly and self.progress.try_level_up(self.stats)
         weakest = self._weakest(exclude=newly)
         self.summary = RoundSummary(
             content_id=self.content_id,
@@ -248,12 +278,16 @@ class AdaptiveSession:
             correct=self._correct,
             total=self._total,
             weakest=weakest,
-            slow=tuple(s for s in weakest if is_slow(s, self.stats)),
+            slow=tuple(s for s in weakest if is_slow(s, self.stats, target_ms)),
             learning=tuple(
-                s for s in self.progress.unlocked()
-                if not newly and self.stats.samples(s) < MIN_SAMPLES
+                s for s in self._tracked()
+                if not newly
+                and self.stats.samples(s) < MIN_SAMPLES
+                and not is_mastered(s, self.stats)
             )[:_WEAKEST],
             unlocked=(newly,) if newly else (),
+            target_ms=self.progress.target_ms if leveled_up else target_ms,
+            leveled_up=leveled_up,
         )
         return self.summary
 
@@ -262,16 +296,17 @@ class AdaptiveSession:
         return per_minute if self.content_id == "zhuyin" else per_minute / 5.0
 
     def _weakest(self, exclude: str | None) -> tuple[str, ...]:
+        target_ms = self.progress.target_ms
         candidates = [
             sid
-            for sid in self.progress.unlocked()
+            for sid in self._tracked()
             if sid != exclude
             and self.stats.samples(sid) >= _WEAKEST_MIN_SAMPLES
-            and (self.stats.accuracy(sid) < 1.0 or is_slow(sid, self.stats))
+            and (self.stats.accuracy(sid) < 1.0 or is_slow(sid, self.stats, target_ms))
         ]
         candidates.sort(
             key=lambda sid: (
-                is_mastered(sid, self.stats),
+                is_mastered(sid, self.stats, target_ms),
                 self.stats.accuracy(sid),
                 -(gap if (gap := self.stats.interval_ms(sid)) is not None else float("inf")),
             )

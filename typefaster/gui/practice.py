@@ -11,20 +11,27 @@ from pathlib import Path
 from typefaster.core.adaptive import (
     CONTENTS,
     AdaptiveSession,
+    CustomSession,
+    KeyStats,
     Keystroke,
+    PlacementSession,
     Profile,
+    ProgressReport,
     RoundSummary,
+    build_report,
     load_profile,
+    parse_text,
     record_round,
     save_profile,
     stat_id,
 )
 from typefaster.core.adaptive.content import is_mastered
-from typefaster.core.adaptive.session import ROUND_SECONDS
 from typefaster.core.adaptive.store import new_profile
 from typefaster.core.layout import ZHUYIN_MAPPING, build_key_guide
+from typefaster.core.programmer_training import TrainingSnapshot
+from typefaster.core.shortcut_drill import ShortcutDrill
 
-SCREENS = ("english", "zhuyin", "code", "shortcuts")
+SCREENS = ("english", "zhuyin", "code", "custom", "shortcuts")
 LABEL_CHOICES = ("auto", "english", "zhuyin", "both")
 HAND_MODES = ("on", "auto", "off")
 
@@ -57,6 +64,10 @@ def sid_label(sid: str) -> str:
     return sid
 
 
+def unit_label(content_id: str) -> str:
+    return {"zhuyin": "鍵/分", "shortcuts": "個/分"}.get(content_id, "WPM")
+
+
 def _local_now() -> str:
     return datetime.now().astimezone().isoformat(timespec="seconds")
 
@@ -83,24 +94,41 @@ class PracticeController:
         self.save_failed = False
         self._sessions: dict[str, AdaptiveSession] = {}
         self._missed = False
+        self._placement: PlacementSession | None = None
+        self.drill = ShortcutDrill(self.profile.shortcuts, clock, self._today)
 
         settings = self.profile.settings
         self._screen = _choice(settings.get("screen"), SCREENS, "english")
+        self._lines = parse_text(self.profile.custom_text).lines
+        if self._screen == "custom" and not self._lines:
+            self._screen = "english"
         self._labels = _choice(settings.get("labels"), LABEL_CHOICES, "auto")
         self._hands = _choice(settings.get("hands"), HAND_MODES, "on")
         dark = settings.get("dark")
         self._dark = dark if isinstance(dark, bool) else False
-        content = settings.get("content")
-        self.content_id = _choice(
-            self._screen if self._screen in CONTENTS else content, CONTENTS, "english"
+        self.content_id = (
+            _choice(settings.get("content"), CONTENTS, "english")
+            if self._screen == "shortcuts"
+            else self._screen
         )
 
     # -- the round in play ------------------------------------------------
 
     @property
     def session(self) -> AdaptiveSession:
+        if self._placement is not None:
+            return self._placement
         session = self._sessions.get(self.content_id)
-        if session is None:
+        if session is None and self.content_id == "custom":
+            first = self.profile.settings.get("custom_line")
+            session = CustomSession(
+                self._lines,
+                self.profile.custom,
+                today=self._today,
+                first=first if type(first) is int else 0,
+            )
+            self._sessions["custom"] = session
+        elif session is None:
             session = AdaptiveSession(
                 self.content_id,
                 self.profile.stats[self.content_id],
@@ -109,6 +137,83 @@ class PracticeController:
             )
             self._sessions[self.content_id] = session
         return session
+
+    # -- the placement test -----------------------------------------------
+
+    @property
+    def placing(self) -> bool:
+        return self._placement is not None
+
+    def suggests_placement(self) -> bool:
+        """Whether this content has never been practised."""
+
+        return (
+            self.content_id in CONTENTS
+            and not self.placing
+            and not self.profile.progress[self.content_id].unlocked_count
+            and not self.profile.stats[self.content_id].sids()
+        )
+
+    def start_placement(self) -> bool:
+        if self._screen not in CONTENTS:
+            return False
+        self._sessions.pop(self.content_id, None)
+        self._missed = False
+        self._placement = PlacementSession(
+            self.content_id,
+            self.profile.stats[self.content_id],
+            self.profile.progress[self.content_id],
+            today=self._today,
+        )
+        return True
+
+    def cancel_placement(self) -> None:
+        self._placement = None
+        self._missed = False
+
+    # -- the player's own text --------------------------------------------
+
+    @property
+    def custom_text(self) -> str:
+        return self.profile.custom_text
+
+    def set_custom_text(self, text: str) -> bool:
+        """Practise ``text``; ``False`` if it has nothing that can be typed."""
+
+        lines = parse_text(text).lines
+        if not lines:
+            return False
+        if text != self.profile.custom_text:
+            self.profile.custom_text = text
+            self.profile.settings["custom_line"] = 0
+            self._sessions.pop("custom", None)
+        self._lines = lines
+        self.set_screen("custom")
+        self.save()
+        return True
+
+    # -- shortcuts --------------------------------------------------------
+
+    def finish_drill(self, snapshot: TrainingSnapshot) -> None:
+        """Save a completed run of the shortcut drill."""
+
+        started = self.drill.started_at
+        seconds = max(0.0, self._clock() - started) if started is not None else 0.0
+        # The clock starts at the first answer, so that one has no time.
+        timed = max(0, snapshot.correct_count - 1)
+        self._record(
+            RoundSummary(
+                content_id="shortcuts",
+                seconds=seconds,
+                speed=timed / (seconds / 60.0) if seconds else 0.0,
+                speed_unit="cpm",
+                accuracy=snapshot.accuracy / 100.0,
+                correct=snapshot.correct_count,
+                total=snapshot.total_count,
+                weakest=(),
+                unlocked=(),
+            )
+        )
 
     def _today(self) -> int | None:
         """A number that grows by one each calendar day, from the local date."""
@@ -145,16 +250,20 @@ class PracticeController:
             return Status(0.0, summary.speed, summary.speed_unit, summary.accuracy)
         speed, accuracy = session.live(now)
         unit = "kpm" if self.content_id == "zhuyin" else "wpm"
-        return Status(min(ROUND_SECONDS, session.remaining(now)), speed, unit, accuracy)
+        return Status(session.remaining(now), speed, unit, accuracy)
 
     def pause(self) -> None:
         self.session.pause(self._clock())
+        self.drill.pause()
 
     def resume(self) -> None:
         self.session.resume(self._clock())
 
     def next_round(self) -> None:
-        self.session.next_round()
+        if self.placing:
+            self.cancel_placement()
+        else:
+            self.session.next_round()
         self._missed = False
 
     # -- what to show -----------------------------------------------------
@@ -183,9 +292,9 @@ class PracticeController:
         return not is_mastered(stat_id(session.current_target), session.stats)
 
     def key_accuracy(self) -> dict[str, float]:
-        stats = self.profile.stats[self.content_id]
+        stats = self._stats(self.content_id)
         result: dict[str, float] = {}
-        for sid in stats.to_dict():
+        for sid in stats.sids():
             if sid == "UPPER" or stats.samples(sid) < _HEAT_MIN_SAMPLES:
                 continue
             try:
@@ -202,6 +311,14 @@ class PracticeController:
             for entry in self.profile.rounds
             if entry.get("content") == self.content_id
         ]
+
+    def report(self, content_id: str) -> ProgressReport:
+        return build_report(
+            [e for e in self.profile.rounds if e.get("content") == content_id],
+            self._stats(content_id),
+            self.profile.progress.get(content_id),
+            self._today(),
+        )
 
     # -- settings ---------------------------------------------------------
 
@@ -223,14 +340,16 @@ class PracticeController:
 
     def set_screen(self, screen: str) -> None:
         screen = _choice(screen, SCREENS, self._screen)
-        if screen == self._screen:
+        if screen == self._screen or (screen == "custom" and not self._lines):
             return
+        self.cancel_placement()
         if self.content_id in self._sessions:
             # A round left half-way is thrown away, never recorded.
             self._sessions[self.content_id].next_round()
         self._missed = False
         self._screen = screen
-        if screen in CONTENTS:
+        self.drill.pause()
+        if screen != "shortcuts":
             self.content_id = screen
         self._store("screen", screen)
 
@@ -260,8 +379,20 @@ class PracticeController:
         self.profile.settings["content"] = self.content_id
         self.save()
 
+    def _stats(self, content_id: str) -> KeyStats:
+        if content_id == "custom":
+            return self.profile.custom
+        if content_id == "shortcuts":
+            return self.profile.shortcuts
+        return self.profile.stats[content_id]
+
     def _record(self, summary: RoundSummary) -> None:
-        record_round(self.profile, summary, self._now_iso())
+        # A placement test is no ordinary round: its speed on isolated
+        # symbols would spoil the comparison with the rounds around it.
+        if not summary.placement:
+            record_round(self.profile, summary, self._now_iso())
+        if isinstance(self.session, CustomSession):
+            self.profile.settings["custom_line"] = self.session.line
         self.save()
 
 
@@ -280,4 +411,5 @@ __all__ = [
     "PracticeController",
     "Status",
     "sid_label",
+    "unit_label",
 ]

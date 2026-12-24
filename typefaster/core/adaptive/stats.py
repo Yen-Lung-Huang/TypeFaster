@@ -19,6 +19,7 @@ PAIR_SPAN = 8
 PAIR_MIN_SAMPLES = 4
 _REVIEW_KEY = "_review"
 _PAIRS_KEY = "_pairs"
+_PLACED_KEY = "_placed"
 
 _Sample = tuple[bool, float | None]
 
@@ -48,6 +49,9 @@ class KeyStats:
         self._review: dict[str, list[float]] = {}
         # (previous sid, sid) -> [attempts, accuracy, mean gap in ms or None]
         self._pairs: dict[tuple[str, str], list] = {}
+        # Keys shown to be known in a placement test, before there are enough
+        # samples to tell.
+        self.placed: set[str] = set()
         self._typical_pair: float | None = None
         self._typical_pair_known = False
 
@@ -133,6 +137,11 @@ class KeyStats:
             self._typical_pair_known = True
         return self._typical_pair
 
+    def sids(self) -> tuple[str, ...]:
+        """Every key practised so far."""
+
+        return tuple(self._samples)
+
     def samples(self, sid: str) -> int:
         return len(self._samples.get(sid, ()))
 
@@ -167,6 +176,8 @@ class KeyStats:
                 [previous, sid, *entry]
                 for (previous, sid), entry in self._pairs.items()
             ]
+        if self.placed:
+            data[_PLACED_KEY] = sorted(self.placed)
         return data
 
     @classmethod
@@ -176,8 +187,11 @@ class KeyStats:
             return stats
         stats._load_review(data.get(_REVIEW_KEY))
         stats._load_pairs(data.get(_PAIRS_KEY))
+        placed = data.get(_PLACED_KEY)
+        if isinstance(placed, list):
+            stats.placed = {sid for sid in placed if isinstance(sid, str)}
         for sid, rows in data.items():
-            if sid in (_REVIEW_KEY, _PAIRS_KEY):
+            if sid in (_REVIEW_KEY, _PAIRS_KEY, _PLACED_KEY):
                 continue
             if not isinstance(sid, str) or not isinstance(rows, list):
                 continue

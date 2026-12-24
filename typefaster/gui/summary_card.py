@@ -7,7 +7,6 @@ from PySide6.QtGui import QColor, QPainter, QPen, QPolygonF
 from PySide6.QtWidgets import QFrame, QLabel, QVBoxLayout, QWidget
 
 from typefaster.core.adaptive import RoundSummary
-from typefaster.core.adaptive.content import TARGET_INTERVAL_MS
 from typefaster.core.layout import get_key_specs
 from typefaster.gui.practice import sid_label
 
@@ -166,7 +165,9 @@ class SummaryCard(QWidget):
         self.accuracy_label.setText(f"正確率 {summary.accuracy * 100:.0f}%")
 
         previous, best = comparison(rounds)
-        if previous is None or best is None:
+        if summary.placement:
+            self.compare_label.setText("程度檢測完成")
+        elif previous is None or best is None:
             self.compare_label.setText("第一回合，之後會顯示進步幅度")
         else:
             record = "個人最佳" if best >= 0 else f"距個人最佳 {best:+.0f}"
@@ -175,7 +176,7 @@ class SummaryCard(QWidget):
         if summary.slow:
             names = "、".join(sid_label(s) for s in summary.slow)
             self.weakest_label.setText(
-                f"需加快：{names}（平均每鍵 {TARGET_INTERVAL_MS:g} 毫秒內）"
+                f"需加快：{names}（平均每鍵 {summary.target_ms:g} 毫秒內）"
             )
         elif summary.weakest:
             names = "、".join(sid_label(sid) for sid in summary.weakest)
@@ -185,8 +186,20 @@ class SummaryCard(QWidget):
             self.weakest_label.setText(f"還需累積練習：{names}")
         else:
             self.weakest_label.setText("沒有特別弱的鍵")
-        self.unlocked_label.setVisible(bool(summary.unlocked))
-        if summary.unlocked:
+        self.unlocked_label.setVisible(
+            bool(summary.unlocked) or summary.placement or summary.leveled_up
+        )
+        if summary.placement:
+            self.unlocked_label.setText(
+                f"直接開放 {len(summary.unlocked)} 個鍵"
+                if summary.unlocked
+                else "這次沒有開放新鍵，從目前的進度繼續練"
+            )
+        elif summary.leveled_up:
+            self.unlocked_label.setText(
+                f"全部達標！新目標：平均每鍵 {summary.target_ms:g} 毫秒內"
+            )
+        elif summary.unlocked:
             names = "、".join(sid_label(sid) for sid in summary.unlocked)
             self.unlocked_label.setText(f"解鎖新鍵：{names}")
         self.notice_label.setVisible(bool(notice))

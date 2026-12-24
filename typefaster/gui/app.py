@@ -67,8 +67,10 @@ from typefaster.gui.hand_motion import (
 from typefaster.gui.menu_panel import Backdrop, MenuPanel
 from typefaster.gui.practice import HAND_MODES, LABEL_CHOICES, PracticeController
 from typefaster.gui.programmer_panel import ProgrammerTrainingPanel
+from typefaster.gui.progress_page import ProgressPage
 from typefaster.gui.summary_card import SummaryCard
 from typefaster.gui.text_line import TextLine
+from typefaster.gui.text_page import CustomTextPage
 
 HAND_LIFT_MM = 7.0  # how high a fast-moving fingertip rises
 HAND_LIFT_SPEED_MM = 150.0  # fingertip speed (mm/s) at which the lift is full
@@ -599,7 +601,9 @@ class TypeFasterWindow(QWidget):
         self.status_label = QLabel()
         self.status_label.setObjectName("statusLabel")
         self.canvas = KeyboardCanvas()
-        self.programmer_panel = ProgrammerTrainingPanel()
+        self.programmer_panel = ProgrammerTrainingPanel(
+            session=self.controller.drill.session
+        )
         self.shortcut_canvas = KeyboardCanvas(extended=True)
         self.shortcut_canvas.set_show_hands(False)
         self.shortcut_canvas.set_label_mode("english")
@@ -607,6 +611,12 @@ class TypeFasterWindow(QWidget):
         self.programmer_panel.setFocusProxy(self)
         self.programmer_panel.restart_button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.programmer_panel.restart_button.clicked.connect(self._light_shortcut)
+        self.progress_page = ProgressPage()
+        self.progress_page.selected.connect(self._show_progress)
+        self.progress_page.closed.connect(self._show_practice)
+        self.text_page = CustomTextPage()
+        self.text_page.accepted.connect(self._use_text)
+        self.text_page.cancelled.connect(self._show_practice)
         self.stack = QStackedWidget()
         self._build_layout()
 
@@ -615,6 +625,7 @@ class TypeFasterWindow(QWidget):
         self.backdrop.clicked.connect(lambda: self._show_menu(False))
         self.menu = MenuPanel(self)
         self.menu.changed.connect(self._menu_changed)
+        self.menu.triggered.connect(self._menu_action)
         self._menu_slide = QPropertyAnimation(self.menu, b"pos", self)
         self._menu_slide.setDuration(MENU_SLIDE_MS)
         self._menu_slide.setEasingCurve(QEasingCurve.Type.OutCubic)
@@ -630,6 +641,8 @@ class TypeFasterWindow(QWidget):
         self._apply_settings()
         if self._announce_recovery:
             self._set_hint("先前的進度檔無法讀取，已另存備份並重新開始", error=False)
+        else:
+            self._offer_placement()
 
     # -- theme and settings -----------------------------------------------
 
@@ -660,6 +673,7 @@ class TypeFasterWindow(QWidget):
         self.shortcut_canvas.set_theme(self.theme)
         self.menu.apply_theme(theme)
         self.summary_card.apply_theme(theme)
+        self.progress_page.apply_theme(theme)
         self.menu_button.color = QColor(theme["muted"])
         self.menu_button.hover = QColor(theme["board"])
         self.menu_button.update()
@@ -709,6 +723,37 @@ class TypeFasterWindow(QWidget):
             QPushButton:hover {{
                 background-color: {theme["key_special"]};
             }}
+            QPushButton:disabled {{
+                color: {theme["muted"]};
+            }}
+            #pageTab:checked {{
+                background-color: {theme["accent"]};
+                color: {theme["accent_text"]};
+                font-weight: 600;
+            }}
+            #pageTitle {{
+                font-size: 22px;
+                font-weight: 700;
+            }}
+            #pageHeading {{
+                font-weight: 600;
+            }}
+            #pageFigure {{
+                font-size: 24px;
+                font-weight: 700;
+            }}
+            #pageNote {{
+                font-size: 12px;
+                color: {theme["muted"]};
+            }}
+            QPlainTextEdit {{
+                background-color: {theme["key"]};
+                border: 1px solid {theme["key_border"]};
+                border-radius: 8px;
+                padding: 10px;
+                font-family: "Consolas", "Microsoft JhengHei UI", monospace;
+                font-size: 15px;
+            }}
             QComboBox {{
                 background-color: {theme["key"]};
                 border: 1px solid {theme["key_border"]};
@@ -753,6 +798,7 @@ class TypeFasterWindow(QWidget):
         practice.addWidget(self.canvas, 1)
         footer = QLabel(
             "Esc 離開   ·   F1 手   ·   F2 標籤   ·   F3 深色   ·   F4 選單"
+            "   ·   F5 程度檢測   ·   F6 進度"
         )
         footer.setObjectName("footerLabel")
         footer.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -765,6 +811,8 @@ class TypeFasterWindow(QWidget):
         shortcuts.addWidget(self.programmer_panel)
         shortcuts.addWidget(self.shortcut_canvas, 1)
         self.stack.addWidget(shortcut_page)
+        self.stack.addWidget(self.progress_page)
+        self.stack.addWidget(self.text_page)
         root.addWidget(self.stack, 1)
 
     # -- what is on screen ------------------------------------------------
@@ -780,6 +828,85 @@ class TypeFasterWindow(QWidget):
         )
         self.canvas.set_guidance(self.controller.guidance_visible())
         self._update_status()
+
+    # -- the other pages --------------------------------------------------
+
+    @property
+    def _away(self) -> bool:
+        """Whether something other than practice fills the window."""
+
+        return self.stack.currentWidget() in (self.progress_page, self.text_page)
+
+    def _leave_practice(self, page: QWidget) -> None:
+        self._show_menu(False)
+        self.controller.pause()
+        self._held_shifts.clear()
+        self.stack.setCurrentWidget(page)
+
+    def _show_practice(self) -> None:
+        shortcuts = self.controller.screen == "shortcuts"
+        self.stack.setCurrentIndex(1 if shortcuts else 0)
+        self.controller.resume()
+        self._sync_menu()
+        self.setFocus()
+
+    def _show_progress(self, content: str = "") -> None:
+        content = content or (
+            "shortcuts"
+            if self.controller.screen == "shortcuts"
+            else self.controller.content_id
+        )
+        self._leave_practice(self.progress_page)
+        self.progress_page.show_report(
+            content, self.controller.report(content), THEMES[self.theme]
+        )
+        self.setFocus()
+
+    def _edit_text(self) -> None:
+        self._leave_practice(self.text_page)
+        self.text_page.open(self.controller.custom_text)
+
+    def _use_text(self, text: str) -> None:
+        if not self.controller.set_custom_text(text):
+            return
+        self._show_screen()
+        self._show_practice()
+
+    def _start_placement(self) -> None:
+        if not self.controller.start_placement():
+            return
+        self._show_menu(False)
+        self._show_screen()
+        self._show_practice()
+        self._set_hint("程度檢測：照平常的速度打，太難時會自動結束（Esc 取消）", error=False)
+
+    def _cancel_placement(self) -> None:
+        self.controller.cancel_placement()
+        self._show_screen()
+
+    def _offer_placement(self) -> None:
+        if self.controller.suggests_placement():
+            self._set_hint("已經會打字？按 F5 做兩分鐘內的程度檢測，跳過熟悉的鍵", error=False)
+
+    def _show_screen(self) -> None:
+        """Bring the practice widgets in line with the controller."""
+
+        controller = self.controller
+        self.summary_card.hide()
+        self._set_hint("")
+        self.text_line.clear_error()
+        self.stack.setCurrentIndex(1 if controller.screen == "shortcuts" else 0)
+        self.canvas.set_practice_mode(controller.content_id)
+        self._refresh()
+        self._offer_placement()
+
+    def _menu_action(self, name: str) -> None:
+        if name == "placement":
+            self._start_placement()
+        elif name == "progress":
+            self._show_progress()
+        elif name == "edit_text":
+            self._edit_text()
 
     def _light_shortcut(self) -> None:
         """Light the keys of the chord the shortcut drill is asking for."""
@@ -831,9 +958,7 @@ class TypeFasterWindow(QWidget):
 
     def _next_round(self) -> None:
         self.controller.next_round()
-        self.summary_card.hide()
-        self._set_hint("")
-        self._refresh()
+        self._show_screen()
 
     # -- menu -------------------------------------------------------------
 
@@ -845,8 +970,9 @@ class TypeFasterWindow(QWidget):
         if not show:
             self.menu.hide()
             self.backdrop.hide()
-            self.controller.resume()
-            self.setFocus()
+            if not self._away:
+                self.controller.resume()
+            self._take_focus()
             return
         self.controller.pause()
         self._sync_menu()
@@ -871,12 +997,11 @@ class TypeFasterWindow(QWidget):
     def _menu_changed(self, kind: str, value: object) -> None:
         controller = self.controller
         if kind == "screen":
+            if value == "custom" and not controller.custom_text:
+                self._edit_text()
+                return
             controller.set_screen(str(value))
-            self.summary_card.hide()
-            self._set_hint("")
-            self.stack.setCurrentIndex(1 if controller.screen == "shortcuts" else 0)
-            self.canvas.set_practice_mode(controller.content_id)
-            self._refresh()
+            self._show_screen()
             if self.menu_open:
                 controller.pause()
         elif kind == "labels":
@@ -892,7 +1017,11 @@ class TypeFasterWindow(QWidget):
         self.canvas.finish_hand_animation()
         self._sync_menu()
         self._recapture_backdrop()
-        self.setFocus()
+        self._take_focus()
+
+    def _take_focus(self) -> None:
+        editing = self.stack.currentWidget() is self.text_page
+        (self.text_page.editor if editing and not self.menu_open else self).setFocus()
 
     @staticmethod
     def _after(choices: tuple[str, ...], current: str) -> str:
@@ -909,7 +1038,11 @@ class TypeFasterWindow(QWidget):
             side = SHIFT_SCAN_CODES.get(event.nativeScanCode())
             if side:
                 self._held_shifts.add(side)
-            if controller.screen == "shortcuts" and not self.menu_open:
+            if (
+                controller.screen == "shortcuts"
+                and not self.menu_open
+                and not self._away
+            ):
                 self.programmer_panel.keyPressEvent(event)
             return
         if key == Qt.Key.Key_F4:
@@ -918,6 +1051,10 @@ class TypeFasterWindow(QWidget):
         if key == Qt.Key.Key_Escape:
             if self.menu_open:
                 self._show_menu(False)
+            elif self._away:
+                self._show_practice()
+            elif controller.placing:
+                self._cancel_placement()
             else:
                 self.close()
             return
@@ -926,9 +1063,26 @@ class TypeFasterWindow(QWidget):
             return
         if self.menu_open:
             return
+        if self._away:
+            if key == Qt.Key.Key_F6:
+                self._show_practice()
+            return
         if controller.screen == "shortcuts":
+            if key == Qt.Key.Key_F6:
+                self._show_progress()
+                return
+            finished = self.programmer_panel.snapshot.lesson_completed
             self.programmer_panel.keyPressEvent(event)
+            snapshot = self.programmer_panel.snapshot
+            if snapshot.lesson_completed and not finished:
+                controller.finish_drill(snapshot)
             self._light_shortcut()
+            return
+        if key == Qt.Key.Key_F5:
+            self._start_placement()
+            return
+        if key == Qt.Key.Key_F6:
+            self._show_progress()
             return
         if key == Qt.Key.Key_F1:
             self._menu_changed("hands", self._after(HAND_MODES, controller.hands))
@@ -1006,9 +1160,25 @@ class TypeFasterWindow(QWidget):
         super().closeEvent(event)
 
 
+def check() -> int:
+    """Draw every practice screen once: proves an installed copy is complete."""
+
+    window = TypeFasterWindow()
+    window.show()
+    for content in ("zhuyin", "code", "english"):
+        window.controller.set_screen(content)
+        window._show_screen()
+        if window.grab().isNull():
+            return 1
+    window.close()
+    return 0
+
+
 def main() -> int:
     app = QApplication(sys.argv)
     app.setApplicationName("TypeFaster")
+    if "--check" in sys.argv[1:]:
+        return check()
     data_dir = QStandardPaths.writableLocation(
         QStandardPaths.StandardLocation.AppDataLocation
     )
